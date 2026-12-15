@@ -87,6 +87,6 @@ test("opt-in conversion conserves old accounts, inventory, assets and high level
  if(b.op.previousLevel!==12||account!==b.account||before!==companyAssets(b)||items!==JSON.stringify(b.items)||upgradeLegacy(b))throw Error(b.type)
  }}
  advance(true);decodeSave(JSON.stringify(state));converted`),
-    14,
+    13,
   );
 });

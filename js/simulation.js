@@ -102,7 +102,8 @@ function servicePrice(b) {
   );
 }
 function gates(c) {
-  if (c.id === "eventrent") return { day: 18, experience: 8 };
+  if (c.id === "scooter" || c.id === "eventrent")
+    return { day: 18, experience: 8 };
   const i = ALL_BUSINESSES.indexOf(c);
   if (c.id === "seller") return { day: 1, experience: 0 };
   return {
@@ -117,6 +118,7 @@ function openingCost(c) {
 }
 function openingReserve(c) {
   if (c.id === "fashion") return 90000;
+  if (c.id === "scooter") return 150000;
   return Math.ceil(c.cost * 0.2);
 }
 function eligible(c) {

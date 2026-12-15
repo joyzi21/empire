@@ -57,3 +57,18 @@ test("brand deposits, product approval and release commitments", () => {
     r("day();b.last.revenue>0&&o.house.drops[0].revenue===b.last.revenue"),
   );
 });
+test("fleet borrowing, parking, service and local accounts", () => {
+  const r = setup("scooter");
+  assert.ok(
+    r(
+      "cmd('permit',{city:0})&&!cmd('buy-0',{model0:0,count0:13})&&cmd('buy-0',{model0:0,count0:4,credit0:true})&&o.finance===75600",
+    ),
+  );
+  assert.ok(
+    r(
+      "day();o.finance<75600&&o.locations[0].profit===b.total&&cmd('charge-0')&&!cmd('charge-0')",
+    ),
+  );
+  assert.ok(r("cmd('permit',{city:1})&&cmd('move-0',{target0:1,move0:1})"));
+  assert.ok(r("day();o.locations[0].profit+o.locations[1].profit===b.total"));
+});

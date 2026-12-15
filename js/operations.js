@@ -155,7 +155,7 @@ function operationCommands(b) {
       "hire" + i,
       "Нанять",
       wage * 2,
-      o.team[i] < 6 * b.level,
+      o.team[i] < (b.type === "scooter" ? 30 : 6 * b.level),
       () => {
         o.team[i]++;
         b.staff++;

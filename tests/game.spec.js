@@ -81,7 +81,7 @@ test("operational cards fit viewport, actions persist and chance is isolated", a
   });
   for (const id of await page.evaluate(() =>
     Object.keys(industries).filter(
-      (k) => !industries[k].command || k === "seller",
+      (k) => (!industries[k].command || k === "seller") && !retired.has(k),
     ),
   )) {
     await page.evaluate((id) => startBusiness(id), id);

@@ -243,6 +243,15 @@ const ALL_BUSINESSES = [
     "globe",
     "Виртуальные клиенты, выплаты и резервы. Только симуляция.",
   ],
+  [
+    "scooter",
+    "Кикшеринг",
+    "Услуги",
+    180000,
+    0,
+    "truck",
+    "Парк самокатов, тарифы, парковки, заряд и перевозки между городами.",
+  ],
 ].map(([id, name, category, cost, base, icon, desc]) => ({
   id,
   name,
@@ -532,5 +541,11 @@ const pickupNetwork = (b) =>
   pickupZone = (b) =>
     PICKUP_ZONES.find((x) => x.id === b.pvzZone) || PICKUP_ZONES[0];
 
-const retired = new Set(["webshop", "cafe", "restaurant", "dealer"]);
+const retired = new Set([
+  "webshop",
+  "cafe",
+  "restaurant",
+  "dealer",
+  "eventrent",
+]);
 const CATALOG = ALL_BUSINESSES.filter((c) => !retired.has(c.id));

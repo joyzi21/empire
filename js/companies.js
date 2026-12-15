@@ -1,7 +1,7 @@
 "use strict";
 function accountPanel(b) {
   const transition =
-    !b.op && industries[b.type]
+    !b.op && industries[b.type] && !retired.has(b.type)
       ? '<div class="notice">Правила 0.28 сохранены. Можно перейти на отраслевую модель со специализированной командой и новыми расходами. ' +
         btn("Перейти на новые правила", "convert", "secondary") +
         "</div>"
@@ -81,6 +81,7 @@ function companyValue(b, earnings) {
   return assets + Math.min(assets * 2, Math.max(0, earnings.profit) * 40);
 }
 function companyOffer(type, index) {
+  if (retired.has(type)) return null;
   const period = companyPeriod(),
     c = cat(type),
     r = (k) => noise(period + 1, index * 101 + k),
@@ -188,6 +189,34 @@ function companyOffer(type, index) {
         label: { catalog: [{ streams: 240000, artist: -1 }] },
       }[type] || {},
     );
+  if (type === "scooter") {
+    const o = b.op;
+    o.locations.push({
+      id: 1,
+      zone: 0,
+      name: cities[0][0],
+      stations: 1,
+      workshops: 1,
+      depots: 1,
+      manager: false,
+      price: 8,
+      start: 40,
+      plan: 0,
+      rides: 0,
+      revenue: 0,
+      profit: 0,
+      repairs: 0,
+    });
+    o.fleet = Array.from({ length: 4 }, () => ({
+      id: ++o.serial,
+      zone: 1,
+      type: 0,
+      battery: 80,
+      health: 95,
+      book: 21000,
+      used: 30,
+    }));
+  }
   const earnings = companyEarnings(b),
     assets = companyAssets(b),
     value = companyValue(b, earnings),

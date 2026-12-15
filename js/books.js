@@ -1,5 +1,5 @@
 "use strict";
-const uiState = new Map();
+const uiState = new WeakMap();
 function ui(b) {
   if (!uiState.has(b)) uiState.set(b, {});
   return uiState.get(b);
