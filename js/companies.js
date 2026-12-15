@@ -232,7 +232,10 @@ function saleRestriction(b) {
 function companyBid(b) {
   return Math.max(
     0,
-    Math.floor(b.account + companyValue(b, companyEarnings(b)) * 0.8),
+    Math.floor(
+      (b.account + companyValue(b, companyEarnings(b)) * 0.8) *
+        (1 - (b.op?.dilution || 0) / 100),
+    ),
   );
 }
 function companySell(id, expected) {

@@ -113,3 +113,84 @@ test("artist leaves but master rights persist", () => {
     ),
   );
 });
+test("IT contracts settle, product releases and venture equity is diluted", () => {
+  const r = company("it");
+  assert.ok(
+    r('act("outsource");for(let i=0;i<6;i++)day();b.last.revenue===320000'),
+  );
+  assert.ok(r('for(let i=0;i<6;i++)day();act("release")&&act("campaign")'));
+  assert.ok(
+    r(
+      'day();b.op.clients>=15&&act("venture")&&!act("venture")&&b.op.dilution===20',
+    ),
+  );
+});
+test("freight cash on delivery, fleet availability", () => {
+  const r = company("logistics");
+  assert.ok(
+    r('act("truck")&&act("route");day();!b.last.revenue&&b.op.runs.length===1'),
+  );
+  assert.ok(
+    r("day();if(!b.last.revenue) day();b.last.revenue>0&&!b.op.runs.length"),
+  );
+});
+test("platform recognizes commission and services only", () => {
+  const r = company("platform");
+  assert.ok(
+    r(
+      '["code","buyers","sellers"].every(act);day();b.last.revenue>0&&b.last.revenue<=b.last.volume*300',
+    ),
+  );
+});
+test("bank reconciles equity, provision, interest, deposits and loans", () => {
+  const r = company("bank");
+  assert.ok(
+    r(
+      'act("license")&&act("set-funding-1");day();b.op.deposits>0&&!b.last.revenue&&distributable(b)<b.account-b.op.deposits',
+    ),
+  );
+  assert.ok(
+    r(
+      'act("set-policy-1");day();if(!b.last.incident.includes("Кризис"))throw Error("expected liquidity shock");day();b.op.retail>0&&!b.last.revenue&&b.op.provision>0',
+    ),
+  );
+  assert.ok(
+    r(
+      'for(let n=0;n<50;n++){const start=bankEquity(b);day();if(bankEquity(b)!==start+b.last.profit)throw Error("bank identity")}bankEquity(b)>0',
+    ),
+  );
+});
+test("energy building cannot sell power early", () => {
+  const r = company("oil");
+  assert.ok(
+    r('act("grid")&&act("wind");for(let i=0;i<15;i++)day();!b.last.revenue'),
+  );
+  assert.ok(r("day();b.op.wind===1&&b.last.volume>0"));
+});
+test("virtual operator blocks activity without reserves", () => {
+  const r = company("orbit");
+  assert.ok(
+    r('["license","build","clients"].every(act);day();b.last.volume>0'),
+  );
+  assert.ok(
+    r("b.account=4000000;day();b.last.volume===0&&distributable(b)===0"),
+  );
+});
+test("chance outcomes, loss cap and wallet isolation", () => {
+  const r = game();
+  assert.ok(
+    r(
+      'const cash=state.cash;chanceAction("small")&&chanceAction("half",()=>1)&&chanceAction("quarter",()=>0)',
+    ),
+  );
+  assert.ok(
+    r(
+      'state.chance.balance===1020&&!chanceAction("large")&&!chanceAction("half")&&cash===state.cash',
+    ),
+  );
+  assert.ok(
+    r(
+      'state.day++;chanceAction("normal")&&chanceAction("stop")&&!chanceAction("half")',
+    ),
+  );
+});

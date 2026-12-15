@@ -3,6 +3,12 @@ document.addEventListener("click", (e) => {
   const target = e.target.closest("[data-action]");
   if (!target || target.disabled) return;
   const [a, arg] = target.dataset.action.split(":");
+  if (a === "chance") {
+    if (!chanceAction(arg)) return toast("Проверь лимит и остаток очков", true);
+    finish("Данные сохранены");
+    document.querySelector("#chance details").open = true;
+    return;
+  }
   if (a === "save-original" && saveOriginal !== null)
     return downloadSave(saveOriginal, "empire-original.json");
   if (a === "save-recover" && recovery)

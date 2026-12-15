@@ -99,6 +99,7 @@ function decodeSave(raw) {
     )
   )
     throw new Error("invalid save");
+  checkChance(x.chance);
   const fresh = { ...initial(), ...x };
   if (
     !Array.isArray(fresh.marketPurchases) ||

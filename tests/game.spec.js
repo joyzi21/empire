@@ -69,3 +69,42 @@ test("v0.28 portfolio retains ten-day economics", async ({ page }) => {
     }),
   ).toEqual(require("./day11.json"));
 });
+test("operational cards fit viewport, actions persist and chance is isolated", async ({
+  page,
+}) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await page.evaluate(() => {
+    state.cash = 1e10;
+    state.paused = true;
+  });
+  for (const id of await page.evaluate(() => Object.keys(industries))) {
+    await page.evaluate((id) => startBusiness(id), id);
+    await expect(page.locator(".industry h1")).toBeVisible();
+    await page.locator('[data-action="op:hire0"]').click({ timeout: 3000 });
+    expect(
+      await page.evaluate(() => state.businesses.at(-1).op.team[0]),
+      id,
+    ).toBe(2);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - innerWidth,
+      ),
+      id,
+    ).toBeLessThanOrEqual(1);
+  }
+  await page.reload();
+  expect(
+    await page.evaluate(() =>
+      state.businesses.every((b) => b.op.team[0] === 2),
+    ),
+  ).toBe(true);
+  await page.evaluate(() => go("profile"));
+  const balance = await page.evaluate(() => state.cash);
+  await page.locator("#chance summary").click();
+  await page.locator('[data-action="chance:half"]').click();
+  expect(await page.evaluate(() => state.cash)).toBe(balance);
+  expect(await page.evaluate(() => state.chance.history.length)).toBe(1);
+  expect(errors).toEqual([]);
+});
