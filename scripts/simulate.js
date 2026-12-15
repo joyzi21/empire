@@ -32,12 +32,10 @@ function scenario(type, seed, strategy, days) {
     variable = 0,
     expenses = 0,
     profit = 0,
-    capex = 0,
     halt = 0,
     trades = 0;
   for (let i = 0; i < days; i++) {
     if (!b.closed) {
-      const book = o?.book || 0;
       if (fail) {
         if (o && i < 4) act("hire0");
         else if (type === "ads") b.ads = 25000;
@@ -259,7 +257,6 @@ function scenario(type, seed, strategy, days) {
             break;
         }
       }
-      capex += (o?.book || 0) - book;
     }
     advance(true);
     const f = b.last;
@@ -272,12 +269,18 @@ function scenario(type, seed, strategy, days) {
 
     if (!halt && (b.closed || f.blocked || b.account < 0)) halt = i + 1;
     sales += f.revenue;
-    variable += f.cost + (f.inventory || 0) + (f.fee || 0) + (f.ship || 0);
+    variable +=
+      f.direct ?? f.cost + (f.inventory || 0) + (f.fee || 0) + (f.ship || 0);
     expenses += f.revenue - f.profit - (f.tax || 0);
     profit += f.profit;
     if (f.revenue > 0) trades++;
     if ([100, 500, 1000, 1500].includes(i + 1)) {
-      decodeSave(JSON.stringify(state));
+      const saved = decodeSave(encodeSave(state));
+      if (
+        saved.businesses[0].account !== b.account ||
+        b.items?.some((x) => x.qty < 0 || x.value < 0)
+      )
+        throw Error(type + " inventory/save");
       if (profit !== b.total || !Number.isSafeInteger(profit))
         throw Error(type + " profit " + profit + " vs " + b.total);
       checkpoints.push({
@@ -294,6 +297,8 @@ function scenario(type, seed, strategy, days) {
         capex: b.invested - b.entryCost,
         halt,
         account: b.account,
+        debt: financialPosition(b).liabilities,
+        inventory: financialPosition(b).inventory,
         trades,
       });
     }
@@ -359,6 +364,8 @@ fs.writeFileSync(
   `# Воспроизводимый расчёт
 
 npm run simulate · 1 500 дней × 4 стратегии × 3 семени (17, 29, 43). Срезы одного прогона в дни 100, 500, 1 000 и 1 500. Один бизнес без конкурентов, дополнительных вливаний, личной зарплаты и расходов владельца в результате фирмы. Мир сбрасывается между сценариями. Семя задаёт также ID для исходных моделей. В runs.json приведены отдельные запуски и дни остановки.
+
+Это отраслевой стенд с подготовленным капиталом. Действия с обычного старта и этапы роста приведены в [карьерах A–J](progression.md).
 
 ## Сбалансированный сценарий
 

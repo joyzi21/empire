@@ -1,0 +1,1144 @@
+[
+  {
+    "profile": "A",
+    "opened": {
+      "seller": 41
+    },
+    "milestones": {
+      "1000000": 1316
+    },
+    "halt": 0,
+    "events": {
+      "negativeCashDays": 437,
+      "incidents": 221
+    },
+    "samples": [
+      {
+        "day": 100,
+        "revenue": 203550,
+        "expenses": 168618,
+        "tax": 4197,
+        "profit": 30735,
+        "netWorth": 228635,
+        "cash": 38761,
+        "debt": 0,
+        "inventory": 1974,
+        "capacity": 50,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 56123
+      },
+      {
+        "day": 500,
+        "revenue": 1983060,
+        "expenses": 1584838,
+        "tax": 47794,
+        "profit": 350428,
+        "netWorth": 2568328,
+        "cash": 360113,
+        "debt": 0,
+        "inventory": 315,
+        "capacity": 50,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 95490
+      },
+      {
+        "day": 1000,
+        "revenue": 4225560,
+        "expenses": 3386647,
+        "tax": 100760,
+        "profit": 738153,
+        "netWorth": 5481053,
+        "cash": 746587,
+        "debt": 0,
+        "inventory": 1566,
+        "capacity": 50,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 96656
+      },
+      {
+        "day": 1500,
+        "revenue": 6550170,
+        "expenses": 5255131,
+        "tax": 155524,
+        "profit": 1139515,
+        "netWorth": 8407415,
+        "cash": 1148015,
+        "debt": 0,
+        "inventory": 1500,
+        "capacity": 50,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 98564
+      }
+    ]
+  },
+  {
+    "profile": "B",
+    "opened": {
+      "fashion": 72
+    },
+    "milestones": {
+      "1000000": 170,
+      "10000000": 222,
+      "100000000": 281,
+      "1000000000": 378,
+      "10000000000": 920
+    },
+    "halt": 0,
+    "events": {
+      "negativeCashDays": 508,
+      "productionDays": 1018,
+      "incidents": 114,
+      "productionDelays": 109,
+      "secondModel": 264
+    },
+    "samples": [
+      {
+        "day": 100,
+        "revenue": 231200,
+        "expenses": 231993,
+        "tax": 13371,
+        "profit": -14164,
+        "netWorth": 202476,
+        "cash": 57168,
+        "debt": 0,
+        "inventory": 18668,
+        "brands": {
+          "level": 2,
+          "drops": 6,
+          "audience": 542,
+          "markets": 1,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": false,
+          "models": 1
+        },
+        "orders": 0,
+        "closed": [],
+        "saveChars": 31615
+      },
+      {
+        "day": 500,
+        "revenue": 5738617560,
+        "expenses": 2482677318,
+        "tax": 395782504,
+        "profit": 2860157738,
+        "netWorth": 2862394378,
+        "cash": 2631914014,
+        "debt": 0,
+        "inventory": 130191570,
+        "brands": {
+          "level": 5,
+          "drops": 119,
+          "audience": 1143953,
+          "markets": 6,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": true,
+          "models": 2
+        },
+        "orders": 0,
+        "closed": [],
+        "saveChars": 186358
+      },
+      {
+        "day": 920,
+        "revenue": 19802213360,
+        "expenses": 8394412311,
+        "tax": 1381082095,
+        "profit": 10026718954,
+        "netWorth": 10031076594,
+        "cash": 9881316676,
+        "debt": 0,
+        "inventory": 111193884,
+        "brands": {
+          "level": 5,
+          "drops": 231,
+          "audience": 2461345,
+          "markets": 6,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": true,
+          "models": 2
+        },
+        "orders": 0,
+        "closed": [],
+        "saveChars": 272891
+      },
+      {
+        "day": 1000,
+        "revenue": 22422909360,
+        "expenses": 9491626151,
+        "tax": 1565066127,
+        "profit": 11366217082,
+        "netWorth": 11370978722,
+        "cash": 11213171779,
+        "debt": 0,
+        "inventory": 125061219,
+        "brands": {
+          "level": 5,
+          "drops": 251,
+          "audience": 2646578,
+          "markets": 6,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": true,
+          "models": 2
+        },
+        "orders": 0,
+        "closed": [],
+        "saveChars": 284389
+      },
+      {
+        "day": 1500,
+        "revenue": 39107212460,
+        "expenses": 16450560759,
+        "tax": 2740248608,
+        "profit": 19916403093,
+        "netWorth": 19923689733,
+        "cash": 19781063113,
+        "debt": 0,
+        "inventory": 127399338,
+        "brands": {
+          "level": 5,
+          "drops": 376,
+          "audience": 3568650,
+          "markets": 6,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": true,
+          "models": 2
+        },
+        "orders": 0,
+        "closed": [],
+        "saveChars": 378036
+      }
+    ]
+  },
+  {
+    "profile": "C",
+    "opened": {
+      "fashion": 72
+    },
+    "milestones": {
+      "1000000": 558
+    },
+    "halt": 0,
+    "events": {
+      "negativeCashDays": 1016,
+      "productionDays": 337,
+      "incidents": 75,
+      "productionDelays": 5
+    },
+    "samples": [
+      {
+        "day": 100,
+        "revenue": 314500,
+        "expenses": 255255,
+        "tax": 19664,
+        "profit": 39581,
+        "netWorth": 256221,
+        "cash": 109477,
+        "debt": 0,
+        "inventory": 20104,
+        "brands": {
+          "level": 2,
+          "drops": 6,
+          "audience": 552,
+          "markets": 1,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": false,
+          "models": 1
+        },
+        "orders": 0,
+        "closed": [],
+        "saveChars": 31604
+      },
+      {
+        "day": 500,
+        "revenue": 6762900,
+        "expenses": 5554191,
+        "tax": 381111,
+        "profit": 827598,
+        "netWorth": 3064238,
+        "cash": 882399,
+        "debt": 0,
+        "inventory": 20104,
+        "brands": {
+          "level": 3,
+          "drops": 100,
+          "audience": 5304,
+          "markets": 1,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": false,
+          "models": 1
+        },
+        "orders": 0,
+        "closed": [],
+        "saveChars": 141795
+      },
+      {
+        "day": 1000,
+        "revenue": 14926300,
+        "expenses": 13289269,
+        "tax": 810569,
+        "profit": 826462,
+        "netWorth": 5588102,
+        "cash": 808889,
+        "debt": 0,
+        "inventory": 0,
+        "brands": {
+          "level": 3,
+          "drops": 218,
+          "audience": 9554,
+          "markets": 1,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": false,
+          "models": 1
+        },
+        "orders": 0,
+        "closed": [],
+        "saveChars": 221022
+      },
+      {
+        "day": 1500,
+        "revenue": 23089700,
+        "expenses": 21170937,
+        "tax": 1231858,
+        "profit": 686905,
+        "netWorth": 7973545,
+        "cash": 746274,
+        "debt": 0,
+        "inventory": 0,
+        "brands": {
+          "level": 3,
+          "drops": 337,
+          "audience": 12434,
+          "markets": 1,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": false,
+          "models": 1
+        },
+        "orders": 0,
+        "closed": [],
+        "saveChars": 302039
+      }
+    ]
+  },
+  {
+    "profile": "D",
+    "opened": {
+      "fashion": 72
+    },
+    "milestones": {},
+    "halt": 89,
+    "events": {
+      "negativeCashDays": 16,
+      "productionDays": 1,
+      "incidents": 1413
+    },
+    "samples": [
+      {
+        "day": 100,
+        "revenue": 45000,
+        "expenses": 136490,
+        "tax": 2345,
+        "profit": -93835,
+        "netWorth": 132045,
+        "cash": -3835,
+        "debt": 3835,
+        "inventory": 0,
+        "brands": {
+          "level": 1,
+          "drops": 1,
+          "audience": 1080,
+          "markets": 1,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": false,
+          "models": 1
+        },
+        "orders": 0,
+        "closed": [
+          "fashion"
+        ],
+        "saveChars": 24581
+      },
+      {
+        "day": 500,
+        "revenue": 45000,
+        "expenses": 136490,
+        "tax": 2345,
+        "profit": -93835,
+        "netWorth": 2712045,
+        "cash": -3835,
+        "debt": 3835,
+        "inventory": 0,
+        "brands": {
+          "level": 1,
+          "drops": 1,
+          "audience": 1080,
+          "markets": 1,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": false,
+          "models": 1
+        },
+        "orders": 0,
+        "closed": [
+          "fashion"
+        ],
+        "saveChars": 47843
+      },
+      {
+        "day": 1000,
+        "revenue": 45000,
+        "expenses": 136490,
+        "tax": 2345,
+        "profit": -93835,
+        "netWorth": 5937045,
+        "cash": -3835,
+        "debt": 3835,
+        "inventory": 0,
+        "brands": {
+          "level": 1,
+          "drops": 1,
+          "audience": 1080,
+          "markets": 1,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": false,
+          "models": 1
+        },
+        "orders": 0,
+        "closed": [
+          "fashion"
+        ],
+        "saveChars": 48506
+      },
+      {
+        "day": 1500,
+        "revenue": 45000,
+        "expenses": 136490,
+        "tax": 2345,
+        "profit": -93835,
+        "netWorth": 9162045,
+        "cash": -3835,
+        "debt": 3835,
+        "inventory": 0,
+        "brands": {
+          "level": 1,
+          "drops": 1,
+          "audience": 1080,
+          "markets": 1,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": false,
+          "models": 1
+        },
+        "orders": 0,
+        "closed": [
+          "fashion"
+        ],
+        "saveChars": 49625
+      }
+    ]
+  },
+  {
+    "profile": "E",
+    "opened": {
+      "seller": 53
+    },
+    "milestones": {
+      "1000000": 331,
+      "10000000": 433,
+      "100000000": 1300
+    },
+    "halt": 0,
+    "events": {
+      "negativeCashDays": 113,
+      "incidents": 1209
+    },
+    "samples": [
+      {
+        "day": 100,
+        "revenue": 189060,
+        "expenses": 184118,
+        "tax": 1984,
+        "profit": 2958,
+        "netWorth": 207098,
+        "cash": 37676,
+        "debt": 0,
+        "inventory": 282,
+        "capacity": 50,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 47364
+      },
+      {
+        "day": 500,
+        "revenue": 59836324,
+        "expenses": 40478254,
+        "tax": 2325747,
+        "profit": 17032323,
+        "netWorth": 19256463,
+        "cash": 15765918,
+        "debt": 0,
+        "inventory": 178158,
+        "capacity": 151050,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 334854
+      },
+      {
+        "day": 1000,
+        "revenue": 239981114,
+        "expenses": 161394991,
+        "tax": 9433113,
+        "profit": 69153010,
+        "netWorth": 73902150,
+        "cash": 68777104,
+        "debt": 0,
+        "inventory": 89730,
+        "capacity": 151050,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 343420
+      },
+      {
+        "day": 1500,
+        "revenue": 415576002,
+        "expenses": 279759602,
+        "tax": 16300762,
+        "profit": 119515638,
+        "netWorth": 126789778,
+        "cash": 119370811,
+        "debt": 0,
+        "inventory": 88095,
+        "capacity": 151050,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 350814
+      }
+    ]
+  },
+  {
+    "profile": "F",
+    "opened": {
+      "pickup": 118
+    },
+    "milestones": {
+      "1000000": 216,
+      "10000000": 703
+    },
+    "halt": 0,
+    "events": {
+      "negativeCashDays": 49
+    },
+    "samples": [
+      {
+        "day": 100,
+        "revenue": 0,
+        "expenses": 0,
+        "tax": 0,
+        "profit": 0,
+        "netWorth": 256000,
+        "cash": 0,
+        "debt": 0,
+        "inventory": 0,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 6008
+      },
+      {
+        "day": 500,
+        "revenue": 25596092,
+        "expenses": 18162165,
+        "tax": 894986,
+        "profit": 6538941,
+        "netWorth": 8776241,
+        "cash": 6550208,
+        "debt": 0,
+        "inventory": 0,
+        "locations": 5,
+        "profitableSites": 5,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 114571
+      },
+      {
+        "day": 1000,
+        "revenue": 63871915,
+        "expenses": 45727693,
+        "tax": 2190467,
+        "profit": 15953755,
+        "netWorth": 20716055,
+        "cash": 16035650,
+        "debt": 0,
+        "inventory": 0,
+        "locations": 5,
+        "profitableSites": 5,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 116691
+      },
+      {
+        "day": 1500,
+        "revenue": 101627413,
+        "expenses": 73221896,
+        "tax": 3429890,
+        "profit": 24975627,
+        "netWorth": 32262927,
+        "cash": 25077727,
+        "debt": 0,
+        "inventory": 0,
+        "locations": 5,
+        "profitableSites": 5,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 118731
+      }
+    ]
+  },
+  {
+    "profile": "G",
+    "opened": {
+      "scooter": 113
+    },
+    "milestones": {
+      "1000000": 334,
+      "10000000": 1194
+    },
+    "halt": 0,
+    "events": {
+      "creditDays": 92,
+      "negativeCashDays": 115,
+      "incidents": 44
+    },
+    "samples": [
+      {
+        "day": 100,
+        "revenue": 0,
+        "expenses": 0,
+        "tax": 0,
+        "profit": 0,
+        "netWorth": 256000,
+        "cash": 0,
+        "debt": 0,
+        "inventory": 0,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 6008
+      },
+      {
+        "day": 500,
+        "revenue": 10630114,
+        "expenses": 7951981,
+        "tax": 360143,
+        "profit": 2317990,
+        "netWorth": 4565790,
+        "cash": 2396333,
+        "debt": 0,
+        "inventory": 0,
+        "cities": 4,
+        "zones": 4,
+        "rides": 49291,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 122496
+      },
+      {
+        "day": 1000,
+        "revenue": 29013546,
+        "expenses": 20131056,
+        "tax": 1120597,
+        "profit": 7761893,
+        "netWorth": 12534693,
+        "cash": 7821495,
+        "debt": 0,
+        "inventory": 0,
+        "cities": 4,
+        "zones": 4,
+        "rides": 134972,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 123706
+      },
+      {
+        "day": 1500,
+        "revenue": 47505326,
+        "expenses": 32119176,
+        "tax": 1919419,
+        "profit": 13466731,
+        "netWorth": 20764531,
+        "cash": 13540305,
+        "debt": 0,
+        "inventory": 0,
+        "cities": 4,
+        "zones": 4,
+        "rides": 220495,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 125641
+      }
+    ]
+  },
+  {
+    "profile": "H",
+    "opened": {
+      "seller": 53,
+      "scooter": 141,
+      "pickup": 212,
+      "ads": 318
+    },
+    "milestones": {
+      "1000000": 313,
+      "10000000": 398,
+      "100000000": 1033
+    },
+    "halt": 0,
+    "events": {
+      "negativeCashDays": 1377,
+      "incidents": 1249,
+      "creditDays": 92
+    },
+    "samples": [
+      {
+        "day": 100,
+        "revenue": 189060,
+        "expenses": 184118,
+        "tax": 1984,
+        "profit": 2958,
+        "netWorth": 207098,
+        "cash": 37676,
+        "debt": 0,
+        "inventory": 282,
+        "capacity": 50,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 47364
+      },
+      {
+        "day": 500,
+        "revenue": 89647385,
+        "expenses": 61913220,
+        "tax": 3465651,
+        "profit": 24268514,
+        "netWorth": 26377654,
+        "cash": 23544722,
+        "debt": 0,
+        "inventory": 153986,
+        "locations": 5,
+        "profitableSites": 4,
+        "cities": 4,
+        "zones": 4,
+        "rides": 38421,
+        "capacity": 151050,
+        "orders": 1,
+        "closed": [],
+        "saveChars": 612720
+      },
+      {
+        "day": 1000,
+        "revenue": 337856753,
+        "expenses": 229200799,
+        "tax": 13445196,
+        "profit": 95210758,
+        "netWorth": 99844898,
+        "cash": 95456877,
+        "debt": 77650,
+        "inventory": 101899,
+        "locations": 5,
+        "profitableSites": 5,
+        "cities": 4,
+        "zones": 4,
+        "rides": 125592,
+        "capacity": 151050,
+        "orders": 9,
+        "closed": [],
+        "saveChars": 649319
+      },
+      {
+        "day": 1500,
+        "revenue": 582321105,
+        "expenses": 395305889,
+        "tax": 23118015,
+        "profit": 163897201,
+        "netWorth": 171056341,
+        "cash": 164371495,
+        "debt": 0,
+        "inventory": 141631,
+        "locations": 5,
+        "profitableSites": 5,
+        "cities": 4,
+        "zones": 4,
+        "rides": 211826,
+        "capacity": 151050,
+        "orders": 26,
+        "closed": [],
+        "saveChars": 685831
+      }
+    ]
+  },
+  {
+    "profile": "I",
+    "opened": {
+      "fashion": 72,
+      "scooter": 180
+    },
+    "milestones": {
+      "1000000": 366,
+      "10000000": 1150
+    },
+    "halt": 79,
+    "events": {
+      "negativeCashDays": 188,
+      "incidents": 1317,
+      "creditDays": 201,
+      "recoveryfashion": 300,
+      "recoveryscooter": 300,
+      "productionDelays": 1,
+      "productionDays": 59
+    },
+    "samples": [
+      {
+        "day": 100,
+        "revenue": 0,
+        "expenses": 81400,
+        "tax": 0,
+        "profit": -81400,
+        "netWorth": 152880,
+        "cash": -2824,
+        "debt": 2824,
+        "inventory": 11424,
+        "brands": {
+          "level": 1,
+          "drops": 2,
+          "audience": 1722,
+          "markets": 1,
+          "prepaid": 120000,
+          "refunds": 120000,
+          "managers": false,
+          "models": 1
+        },
+        "orders": 0,
+        "closed": [
+          "fashion"
+        ],
+        "saveChars": 22153
+      },
+      {
+        "day": 500,
+        "revenue": 10724056,
+        "expenses": 7749887,
+        "tax": 413362,
+        "profit": 2560807,
+        "netWorth": 5033287,
+        "cash": 1309432,
+        "debt": 0,
+        "inventory": 1864340,
+        "brands": {
+          "level": 2,
+          "drops": 24,
+          "audience": 1553,
+          "markets": 1,
+          "prepaid": 120000,
+          "refunds": 120000,
+          "managers": false,
+          "models": 1
+        },
+        "cities": 4,
+        "zones": 4,
+        "rides": 26610,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 190874
+      },
+      {
+        "day": 1000,
+        "revenue": 30502834,
+        "expenses": 21080572,
+        "tax": 1226739,
+        "profit": 8195523,
+        "netWorth": 13193003,
+        "cash": 6938163,
+        "debt": 2420,
+        "inventory": 2109544,
+        "brands": {
+          "level": 2,
+          "drops": 34,
+          "audience": 1305,
+          "markets": 1,
+          "prepaid": 120000,
+          "refunds": 120000,
+          "managers": false,
+          "models": 1
+        },
+        "cities": 4,
+        "zones": 4,
+        "rides": 113953,
+        "orders": 0,
+        "closed": [
+          "fashion"
+        ],
+        "saveChars": 177992
+      },
+      {
+        "day": 1500,
+        "revenue": 48818474,
+        "expenses": 33141379,
+        "tax": 1996176,
+        "profit": 13680919,
+        "netWorth": 21203399,
+        "cash": 12310218,
+        "debt": 2420,
+        "inventory": 2109544,
+        "brands": {
+          "level": 2,
+          "drops": 34,
+          "audience": 1305,
+          "markets": 1,
+          "prepaid": 120000,
+          "refunds": 120000,
+          "managers": false,
+          "models": 1
+        },
+        "cities": 4,
+        "zones": 4,
+        "rides": 199196,
+        "orders": 0,
+        "closed": [
+          "fashion"
+        ],
+        "saveChars": 181140
+      }
+    ]
+  },
+  {
+    "profile": "J",
+    "opened": {
+      "fashion": 72,
+      "seller": 1001,
+      "pickup": 1001,
+      "scooter": 1001,
+      "ads": 1001
+    },
+    "milestones": {
+      "1000000": 170,
+      "10000000": 227,
+      "100000000": 298,
+      "1000000000": 451,
+      "10000000000": 1275
+    },
+    "halt": 0,
+    "events": {
+      "negativeCashDays": 7518,
+      "productionDays": 2819,
+      "incidents": 3672,
+      "productionDelays": 306,
+      "secondModel": 280,
+      "creditDays": 92
+    },
+    "samples": [
+      {
+        "day": 100,
+        "revenue": 231200,
+        "expenses": 231993,
+        "tax": 13371,
+        "profit": -14164,
+        "netWorth": 202476,
+        "cash": 57168,
+        "debt": 0,
+        "inventory": 18668,
+        "brands": {
+          "level": 2,
+          "drops": 6,
+          "audience": 542,
+          "markets": 1,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": false,
+          "models": 1
+        },
+        "orders": 0,
+        "closed": [],
+        "saveChars": 31615
+      },
+      {
+        "day": 500,
+        "revenue": 2826303400,
+        "expenses": 1321051146,
+        "tax": 193481039,
+        "profit": 1311771215,
+        "netWorth": 1314007855,
+        "cash": 1167642874,
+        "debt": 0,
+        "inventory": 41740866,
+        "brands": {
+          "level": 5,
+          "drops": 81,
+          "audience": 859358,
+          "markets": 6,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": true,
+          "models": 2
+        },
+        "orders": 0,
+        "closed": [],
+        "saveChars": 156784
+      },
+      {
+        "day": 1000,
+        "revenue": 13607520400,
+        "expenses": 6007556870,
+        "tax": 948605076,
+        "profit": 6651358454,
+        "netWorth": 6656120094,
+        "cash": 6509770627,
+        "debt": 0,
+        "inventory": 62363601,
+        "brands": {
+          "level": 5,
+          "drops": 155,
+          "audience": 1986669,
+          "markets": 6,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": true,
+          "models": 2
+        },
+        "orders": 0,
+        "closed": [],
+        "saveChars": 213153
+      },
+      {
+        "day": 1275,
+        "revenue": 20298933193,
+        "expenses": 8869519873,
+        "tax": 1419496846,
+        "profit": 10009916474,
+        "netWorth": 10015939364,
+        "cash": 9783382759,
+        "debt": 0,
+        "inventory": 62165004,
+        "brands": {
+          "level": 5,
+          "drops": 194,
+          "audience": 2444405,
+          "markets": 6,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": true,
+          "models": 2
+        },
+        "locations": 5,
+        "profitableSites": 5,
+        "cities": 4,
+        "zones": 4,
+        "rides": 26102,
+        "capacity": 1050,
+        "orders": 0,
+        "closed": [],
+        "saveChars": 607818
+      },
+      {
+        "day": 1500,
+        "revenue": 25960676986,
+        "expenses": 11281458423,
+        "tax": 1817882007,
+        "profit": 12861336556,
+        "netWorth": 12868495696,
+        "cash": 12493173467,
+        "debt": 71476,
+        "inventory": 60607799,
+        "brands": {
+          "level": 5,
+          "drops": 226,
+          "audience": 2755692,
+          "markets": 6,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": true,
+          "models": 2
+        },
+        "locations": 5,
+        "profitableSites": 4,
+        "cities": 4,
+        "zones": 4,
+        "rides": 64031,
+        "capacity": 1050,
+        "orders": 5,
+        "closed": [],
+        "saveChars": 588613
+      },
+      {
+        "day": 2500,
+        "revenue": 51037961582,
+        "expenses": 21999708992,
+        "tax": 3577072916,
+        "profit": 25461179674,
+        "netWorth": 25473388814,
+        "cash": 24545658908,
+        "debt": 103442,
+        "inventory": 115326031,
+        "brands": {
+          "level": 5,
+          "drops": 367,
+          "audience": 3546498,
+          "markets": 6,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": true,
+          "models": 2
+        },
+        "locations": 5,
+        "profitableSites": 5,
+        "cities": 4,
+        "zones": 4,
+        "rides": 237196,
+        "capacity": 151050,
+        "orders": 27,
+        "closed": [],
+        "saveChars": 312365
+      },
+      {
+        "day": 5000,
+        "revenue": 114291841615,
+        "expenses": 49107225573,
+        "tax": 8004620333,
+        "profit": 57179995709,
+        "netWorth": 57204829849,
+        "cash": 55010685617,
+        "debt": 111480,
+        "inventory": 120226476,
+        "brands": {
+          "level": 5,
+          "drops": 718,
+          "audience": 4036187,
+          "markets": 6,
+          "prepaid": 45000,
+          "refunds": 4500,
+          "managers": true,
+          "models": 2
+        },
+        "locations": 5,
+        "profitableSites": 5,
+        "cities": 4,
+        "zones": 4,
+        "rides": 669217,
+        "capacity": 151050,
+        "orders": 89,
+        "closed": [],
+        "saveChars": 418418
+      }
+    ]
+  }
+]

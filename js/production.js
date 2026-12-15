@@ -99,7 +99,13 @@ function produce({ b, o, d, roll, f }) {
         } else {
           const n = Math.min(room[i], missing(l));
           const redo =
-            n >= 50 ? Math.floor(n * Math.max(0, 88 - l.quality - 2*executiveSkill(h,3)) * 0.0006) : 0;
+            n >= 50
+              ? Math.floor(
+                  n *
+                    Math.max(0, 88 - l.quality - 2 * executiveSkill(h, 3)) *
+                    0.0006,
+                )
+              : 0;
           room[i] -= n;
           l.today = n - redo;
           l.rework += redo;
@@ -210,7 +216,88 @@ function productionSummary(b, v, x) {
     (x.ready - state.day) +
     " дн. Выход в день " +
     x.launch +
+    ". Свободный остаток после оплаты " +
+    money(distributable(b) - x.ad - (x.funding ? 0 : x.production)) +
     ". Оценка может измениться."
+  );
+}
+function productionProjection(h, horizon, today = state.day) {
+  const days = Array.from({ length: horizon }, () => ({
+    planned: 0,
+    launches: 0,
+    room: productionOptions.map((x) => x[1]),
+  }));
+  for (const x of h.drops) {
+    if (x.end || x.funding) continue;
+    const launch = days[x.launch - today];
+    if (launch) launch.launches++;
+    for (const l of x.lines) {
+      let need = missing(l);
+      for (let i = Math.max(0, l.start - today); i < horizon && need > 0; i++) {
+        const row = days[i],
+          n = Math.min(need, row.room[x.productionMode]);
+        row.room[x.productionMode] -= n;
+        row.planned += n;
+        need -= n;
+      }
+    }
+  }
+  return days;
+}
+function productionTimeline(plan, n, today) {
+  const period = plan.slice(0, n),
+    step = Math.ceil(n / 10),
+    groups = [];
+  for (let i = 0; i < n; i += step) {
+    const rows = period.slice(i, i + step);
+    groups.push({
+      day: today + i,
+      last: today + i + rows.length - 1,
+      units: sumBy(rows, (x) => x.planned),
+      launches: sumBy(rows, (x) => x.launches),
+    });
+  }
+  const top = Math.max(1, ...groups.map((g) => g.units));
+  return (
+    '<div class="production-timeline">' +
+    groups
+      .map(
+        (g) =>
+          "<div><span>" +
+          g.day +
+          (g.last > g.day ? "–" + g.last : "") +
+          '</span><meter min="0" max="' +
+          top +
+          '" value="' +
+          g.units +
+          '"></meter><b>' +
+          g.units +
+          (g.launches ? " · ◆ " + g.launches : "") +
+          "</b></div>",
+      )
+      .join("") +
+    "</div>" +
+    note(
+      "Дни и план пошива в штуках. ◆ обозначает число релизов. План учитывает частичные партии до брака и задержек.",
+    ) +
+    "<details><summary>Свободные места по дням</summary>" +
+    productionOptions
+      .map(([name, cap], k) => {
+        const days = period.flatMap((v, i) =>
+          v.room[k] < cap ? ["д. " + (today + i) + " · " + v.room[k]] : [],
+        );
+        return line(
+          name,
+          days.length
+            ? days.slice(0, 20).join(", ") + (days.length > 20 ? " …" : "")
+            : "свободно",
+        );
+      })
+      .join("") +
+    note(
+      "Первые 20 занятых дней у каждого подрядчика. В остальные свободные дни доступна полная мощность.",
+    ) +
+    "</details>"
   );
 }
 function brandCalendar(b) {
@@ -219,8 +306,8 @@ function brandCalendar(b) {
     n = ui(b).horizon || 30;
   const active = h.drops.filter((x) => !x.end);
   const lines = active.filter((x) => !x.funding).flatMap((x) => x.lines);
-  const horizon = (q) =>
-    sumBy(lines, (l) => (l.eta < today + q ? missing(l) : 0));
+  const plan = productionProjection(h, Math.max(30, n));
+  const horizon = (q) => sumBy(plan.slice(0, q), (r) => r.planned);
   const last = h.lastOutput;
   return (
     card(
@@ -237,7 +324,10 @@ function brandCalendar(b) {
           )
           .join(""),
       ) +
-        line("В течение 30 дн. · план", horizon(30) + " шт.") +
+        productionTimeline(plan, n, today) +
+        (n === 30
+          ? ""
+          : line("В течение 30 дн. · план", horizon(30) + " шт.")) +
         line("В течение " + n + " дн.", horizon(n) + " шт.") +
         line("Осталось произвести", sumBy(lines, missing)) +
         line(
@@ -366,7 +456,9 @@ function checkProduction(h, ok, nat) {
           ].every(nat) &&
           d.target > 0 &&
           productionOptions[d.productionMode] &&
-          (!d.funding || (d.paidPreorders && !d.end)),
+          (!d.funding || (d.paidPreorders && !d.end)) &&
+          d.lines.every((l) => l && l.made != null) &&
+          (!d.paidPreorders || d.applied <= d.preReceived),
       );
     for (const l of d.lines)
       if (l?.made != null)

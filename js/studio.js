@@ -518,7 +518,7 @@ function brandDay(ctx) {
     }
     const age = d - drop.launch;
     if (age === 0) drop.earlyLeft = activeFans(h);
-    if (o.manager && !o.policy?.pricing && age >= 10 && drop.mode !== 6) drop.discount = true;
+    if (o.manager && !o.mandate?.pricing && age >= 10 && drop.mode !== 6) drop.discount = true;
     const access = [1, age < 2 ? 0.68 : 1, 1, 1, 0.9, 1.5, 0.8,age<14?1.38:.42,.78,1.48][drop.mode];
     const promo =
       (1 + Math.log1p(drop.marketing / 3800) * 0.28 + drop.anticipation / 150)*

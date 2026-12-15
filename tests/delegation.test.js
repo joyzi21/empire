@@ -27,7 +27,7 @@ test("policy has a cash floor, daily cap, journal, stop and no side effects on p
   );
   assert.ok(
     r(
-      "day();!b.last.principal&&!decodeSave(JSON.stringify(state)).businesses[0].op.policy.enabled",
+      "day();!b.last.principal&&!decodeSave(JSON.stringify(state)).businesses[0].op.mandate.enabled",
     ),
   );
 });
@@ -49,6 +49,15 @@ test("independent fleet service and vehicle redistribution are limited", () => {
   assert.ok(
     r(
       "day();fleetAt(o,2).length===2&&b.last.delegated<=600&&decodeSave(JSON.stringify(state))",
+    ),
+  );
+});
+test("bank credit policy survives delegation, settlement and save round trip", () => {
+  const r = managed("bank");
+  assert.ok(r('operate(b,"set-policy-1")&&policy({service:true})'));
+  assert.ok(
+    r(
+      "day();const loaded=decodeSave(encodeSave(state)).businesses[0].op;loaded.policy===1&&loaded.mandate.service",
     ),
   );
 });

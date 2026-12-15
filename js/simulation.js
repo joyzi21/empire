@@ -37,13 +37,17 @@ const cat = (id) => ALL_BUSINESSES.find((x) => x.id === id),
       (n, id) => n + (ASSETS.find((a) => a.id === id)?.price || 0) * 0.8,
       0,
     ),
-  agencyAdvances = b=>b.type==="ads"?sumBy(b.agency?.contracts||[],x=>x.advance||0):0,
+  agencyAdvances = (b) =>
+    b.type === "ads"
+      ? sumBy(b.agency?.contracts || [], (x) => x.advance || 0)
+      : 0,
   businessWorth = () =>
     state.businesses.reduce(
       (n, b) =>
         n +
         (b.account || 0) +
-        industryAssets(b) - agencyAdvances(b) +
+        industryAssets(b) -
+        agencyAdvances(b) +
         (b.entryCost ?? cat(b.type).cost) * 0.75 +
         (b.stockValue ?? (b.stock || 0) * (b.stockCost || 0)) +
         (b.foodLots || [])
@@ -617,7 +621,8 @@ function rentalDetail(b) {
 }
 function forecast(b, actual = false) {
   if (b.op) return industryDay(b);
-  if (b.type === "ads") return agencyForecast({...b,agency:b.agency&&copyData(b.agency)});
+  if (b.type === "ads")
+    return agencyForecast({ ...b, agency: b.agency && copyData(b.agency) });
   if (b.type === "eventrent") return rentModel(b, actual);
   if (special(b)) return shopForecast(b, actual);
   if (foodBusiness(b)) return foodForecast(b, actual);
@@ -864,21 +869,25 @@ function advance(batch = false) {
       continue;
     }
     if (special(b)) {
-      if(b.type==="resale")carProcurement(b);
+      if (b.type === "resale") carProcurement(b);
       const repairSpent = b.type === "resale" ? repairTick(b) : 0;
       const f = shopForecast(b, true);
       if (b.type === "resale") {
         f.repairSpent = repairSpent;
-        carHistory(b,f);
-        f.profit-=b.inspectSpent||0;
-        f.inspection=b.inspectSpent||0;
-        b.inspectSpent=0;
+        carHistory(b, f);
+        f.profit -= b.inspectSpent || 0;
+        f.inspection = b.inspectSpent || 0;
+        b.inspectSpent = 0;
         b.autoSoldTotal = (b.autoSoldTotal || 0) + f.sold;
       }
       const { items, breakdown, ...summary } = f;
       b.items = items;
       b.stockValue = items.reduce((n, x) => n + x.value, 0);
-      businessChange(b, f.profit + f.cost + (f.inspection||0), b.name + ": продажи и расходы");
+      businessChange(
+        b,
+        f.profit + f.cost + (f.inspection || 0),
+        b.name + ": продажи и расходы",
+      );
       b.last = { ...summary, breakdown };
       b.total += f.profit;
       if (!b.closed && !f.blocked) {
@@ -1042,12 +1051,19 @@ function ownerMove(b, delta) {
     saveProblem ||
     !saveOK ||
     delta > state.cash ||
-    (delta<0 && -delta > distributable(b)) || !Number.isSafeInteger(b.account+delta) || !Number.isSafeInteger(state.cash-delta)
+    (delta < 0 && -delta > distributable(b)) ||
+    !Number.isSafeInteger(b.account + delta) ||
+    !Number.isSafeInteger(state.cash - delta)
   )
     return false;
   state.cash -= delta;
   b.account += delta;
   recordCash(b, delta, "Перевод владельца", "equity");
   log(b.name + ": " + (delta > 0 ? "Пополнение" : "Вывод средств"), 0);
+  return true;
+}
+function toggleOperation(b) {
+  if (!b || (b.op && (b.closed ? b.account <= 0 : !!opLock(b)))) return false;
+  b.closed = !b.closed;
   return true;
 }

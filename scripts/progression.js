@@ -84,6 +84,18 @@ function career(profile, days) {
       x = h.drops.at(-1),
       cash = distributable(b);
     if (stress) {
+      if (state.day >= 300 && state.day % 9 === 0 && cash > 30000) {
+        cmd("plan", {
+          collection: "Восстановление " + state.day,
+          pick0: true,
+          qty0: Math.min(180, Math.floor(cash / 3000)),
+          price0: 3950,
+          mode: 2,
+          channelBrand: 0,
+          budget: 0,
+          launch: 0,
+        });
+      }
       if (b.age === 7)
         cmd("plan", {
           collection: "Склад",
@@ -136,28 +148,52 @@ function career(profile, days) {
         paidGoal: 0,
         paidDays: 15,
       });
+    const scale = profile === "B" || profile === "J";
+    if (scale && cash > 30000000 && h.products.length === 1 && b.level >= 4) {
+      if (
+        !cmd("design", { pname: "Ветер", kind: 3, fabric: 1, concept: 1 }) ||
+        !cmd("sample-1") ||
+        !cmd("check-1") ||
+        !cmd("plan", {
+          collection: "Ветер",
+          pick1: true,
+          qty1: 1600,
+          price1: 11300,
+          mode: 2,
+          production: 2,
+          budget: 20000,
+          launch: 0,
+          channelBrand: 1,
+        })
+      )
+        throw Error("second collection");
+      events.secondModel = state.day;
+    }
+    const cover = profile === "B" ? 9 : profile === "J" ? 5 : 4;
     const qty = low
       ? 14
       : Math.min(
-          Math.floor(cash / 4200),
-          Math.max(14, Math.floor(brandMarketCapacity(b).daily * 4)),
-          16000,
+          Math.floor(cash / (scale ? 6200 : 4200)),
+          Math.max(14, Math.floor(brandMarketCapacity(b).daily * cover)),
+          scale ? 40000 : 16000,
         );
     if (!low && cash > 4e5 && o.team[1] < Math.min(30, Math.ceil(qty / 190)))
       act("hire1");
     if (!low && b.level >= 3 && cash > 700000) {
-      if (!o.policy || o.policy.target < qty * 0.8)
+      if (!o.mandate || o.mandate.target < qty * 0.8)
         cmd("policy", {
           policy_restock: true,
           policy_staff: true,
           policy_service: true,
-          policy_daily: Math.ceil(qty * 3000),
+          policy_daily: Math.ceil(qty * (scale ? 6000 : 3000)),
           policy_reserve: 60000,
-          policy_low: Math.ceil(qty * 0.48),
+          policy_low: Math.ceil(
+            qty * (profile === "B" ? 0.76 : profile === "J" ? 0.58 : 0.48),
+          ),
           policy_target: qty,
         });
     }
-    if (!o.policy?.enabled && (x.end || x.cancelled) && cash > 30000) {
+    if (!o.mandate?.enabled && (x.end || x.cancelled) && cash > 30000) {
       const size = Math.max(5, Math.min(qty, Math.floor(cash / 4000)));
       cmd("plan", {
         collection: "Релиз " + state.day,
@@ -237,7 +273,7 @@ function career(profile, days) {
   function network(b) {
     const o = b.op,
       cmd = (k, v = {}) => reportAction(b, k, v);
-    if (!o.policy)
+    if (!o.mandate)
       cmd("policy", {
         policy_daily: 10000,
         policy_reserve: 5000,
@@ -320,6 +356,15 @@ function career(profile, days) {
           if (agencyCan(agencyCompany, c)) agencyBid(agencyCompany, c);
     }
     for (const b of state.businesses) {
+      if (
+        profile === "I" &&
+        d >= 300 &&
+        b.closed &&
+        !events["recovery" + b.type] &&
+        ownerMove(b, 350000) &&
+        toggleOperation(b)
+      )
+        events["recovery" + b.type] = d;
       if (b.closed) continue;
       if (b.type === "fashion") runBrand(b);
       if (b.type === "seller") runSeller(b);
@@ -329,8 +374,23 @@ function career(profile, days) {
     for (const b of state.businesses) {
       if (b.op?.finance) count("creditDays");
       if (b.last.incident) count("incidents");
-      if (b.op?.house?.lastOutput?.output>0)
-        count("productionDays");
+      if (b.last.incident?.includes("Задержка подрядчика"))
+        count("productionDelays");
+      if (
+        b.type === "fashion" &&
+        b.op.house &&
+        brandPreorderDebt(b.op.house) !==
+          sumBy(
+            b.op.house.drops,
+            (x) => x.preReceived - x.preRefunded - x.applied,
+          )
+      )
+        throw Error("advance mismatch");
+      if (b.items?.some((x) => x.qty < 0 || x.value < 0)) throw Error("stock");
+      if (b.last.delegated > (b.op?.mandate?.daily ?? 0))
+        throw Error("daily budget");
+
+      if (b.op?.house?.lastOutput?.output > 0) count("productionDays");
       if (b.last.cashDelta < 0) count("negativeCashDays");
     }
     for (const b of state.businesses) {
@@ -349,10 +409,15 @@ function career(profile, days) {
       throw Error(profile + " reconciliation " + d);
     for (const k of [1e6, 1e7, 1e8, 1e9, 1e10])
       if (lastProfit >= k && !milestones[k]) milestones[k] = d;
-    if ([100, 500, 1000, 1500, 2500, 5000, days].includes(d)) {
-      const raw = JSON.stringify(state),
+    if (
+      [100, 500, 1000, 1500, 2500, 5000, days, milestones[1e10]].includes(d)
+    ) {
+      const raw = encodeSave(state),
         loaded = decodeSave(raw);
-      if (loaded.businesses.length !== state.businesses.length)
+      if (
+        loaded.businesses.length !== state.businesses.length ||
+        sumBy(loaded.businesses, (x) => x.total) !== lastProfit
+      )
         throw Error("save failed");
       const firm = own("fashion"),
         h = firm?.op.house;
@@ -392,14 +457,24 @@ function career(profile, days) {
               markets: brandMarketIds(h).length,
               prepaid: sumBy(h.drops, (x) => x.preReceived),
               refunds: sumBy(h.drops, (x) => x.preRefunded),
-              managers: !!firm.op.policy,
+              managers: !!firm.op.mandate,
+              models: h.products.length,
             }
           : undefined,
         locations: own("pickup")?.op.points,
+        profitableSites: own("pickup")?.op.locations?.filter(
+          (x) => !x.closed && x.profit > 0,
+        ).length,
+        cities:
+          own("scooter") &&
+          new Set(
+            own("scooter").op.locations.map((x) => x.name.split(" · ")[0]),
+          ).size,
         zones: own("scooter")?.op.locations.length,
         rides: own("scooter")?.op.rides,
         capacity: own("seller") && sellerCapacity(own("seller")),
         orders,
+        closed: state.businesses.filter((b) => b.closed).map((b) => b.type),
         saveChars: raw.length,
       });
     }
@@ -411,9 +486,7 @@ for (const profile of process.argv[2] || "ABCDEFGHIJ") {
   const run = game(false);
   run(career.toString());
   if (!/^[A-J]$/.test(profile)) throw Error("Unknown profile");
-  const data = run(
-    `career("${profile}",${profile === "J" ? 5000 : profile === "B" ? 6500 : 1500})`,
-  );
+  const data = run(`career("${profile}",${profile === "J" ? 5000 : 1500})`);
   results.push(data);
   console.log(
     profile,

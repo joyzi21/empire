@@ -269,9 +269,8 @@ document.addEventListener("click", (e) => {
     return finish("Уровень повышен");
   }
   if (a === "toggle" && b) {
-    if (b.op && ((!b.closed && opLock(b)) || (b.closed && b.account <= 0)))
+    if (!toggleOperation(b))
       return toast(opLock(b) || "Пополни расчётный счёт", true);
-    b.closed = !b.closed;
     return finish(b.closed ? "Бизнес на паузе" : "Бизнес возобновлён");
   }
   if (a === "sell" && b) return askCompanySale(b);
@@ -328,7 +327,7 @@ document.addEventListener("click", (e) => {
     );
   if (a === "export") {
     downloadSave(
-      JSON.stringify({ ...state, saveMode: DEV ? "dev" : "play" }),
+      encodeSave(state),
       DEV ? "empire-dev-save.json" : "empire-save.json",
     );
     return toast("Файл сохранения создан");

@@ -31,11 +31,14 @@ let saveOK = true,
   recovery = null,
   lastWritten = null;
 function decodeSave(raw) {
-  const x = JSON.parse(raw, (key, value) => {
-    if (typeof value === "string" && /[<>"]/.test(value))
-      throw new Error("unexpected character");
-    return value;
-  });
+  const x = readPayload(raw);
+  function checkText(v) {
+    if (typeof v === "string" && /[<>"]/.test(v))
+      throw Error("unexpected character");
+    if (v && typeof v === "object")
+      for (const item of Object.values(v)) checkText(item);
+  }
+  checkText(x);
   if (
     !x ||
     x.version !== 1 ||
@@ -221,11 +224,7 @@ const navs = [
 function save(rotate = false) {
   if (saveProblem) return false;
   try {
-    const next = JSON.stringify({
-      ...state,
-      last: 0,
-      saveMode: DEV ? "dev" : "play",
-    });
+    const next = encodeSave(state);
     if (next !== lastWritten) {
       if (localStorage.getItem(KEY) !== lastWritten) {
         saveProblem = "conflict";
@@ -288,11 +287,7 @@ function replaceSave(next) {
     const previous = localStorage.getItem(KEY);
     if (previous !== null)
       localStorage.setItem(KEY + "_before_replace", previous);
-    const payload = JSON.stringify({
-      ...next,
-      last: 0,
-      saveMode: DEV ? "dev" : "play",
-    });
+    const payload = encodeSave(next);
     localStorage.setItem(KEY, payload);
     lastWritten = payload;
     return true;

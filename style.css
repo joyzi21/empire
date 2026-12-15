@@ -1504,3 +1504,10 @@ dialog .row {
   dialog { max-height:80dvh; overflow-y:auto; overscroll-behavior:contain; }
   .mobile-nav .nav-button { font-size:10px; }
 }
+
+.production-timeline { margin:14px 0; font-size:13px; font-variant-numeric:tabular-nums; }
+.production-timeline > div { display:grid; grid-template-columns:minmax(58px,auto) 1fr auto; align-items:center; gap:9px; min-height:24px; }
+.production-timeline meter { width:100%; min-width:0; height:12px; }
+.production-timeline meter::-webkit-meter-bar { background:var(--line); border:0; }
+.production-timeline meter::-webkit-meter-optimum-value { background:var(--gold); }
+.production-timeline b { color:var(--gold); }

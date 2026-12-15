@@ -186,3 +186,13 @@ test("competitive launch penalizes an expensive lower-quality substitute", () =>
     ),
   );
 });
+test("calendar projects partial output even when a batch finishes outside the selected period", () => {
+  const r = brand();
+  assert.ok(r("plan({mode:2,qty0:1400})&&plan({mode:2,qty0:700})"));
+  assert.ok(
+    r(
+      "const p=productionProjection(h,7);sumBy(p,x=>x.planned)>0&&p.every(x=>x.planned<=70)&&h.drops[0].lines[0].eta>7",
+    ),
+  );
+  assert.ok(r("sumBy(productionProjection(h,60),x=>x.planned)===2100"));
+});

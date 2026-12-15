@@ -42,9 +42,9 @@ function validMandate(p) {
 function policyCommand(b, id, v) {
   if (!b.op || b.closed) return false;
   const o = b.op;
-  if (id === "stopPolicy" && o.policy) {
-    o.policy.enabled = !o.policy.enabled;
-    return o.policy.enabled
+  if (id === "stopPolicy" && o.mandate) {
+    o.mandate.enabled = !o.mandate.enabled;
+    return o.mandate.enabled
       ? "Поручения возобновлены"
       : "Поручения остановлены";
   }
@@ -52,12 +52,12 @@ function policyCommand(b, id, v) {
   for (const k in p) if (v["policy_" + k] != null) p[k] = v["policy_" + k];
   if (!validMandate(p)) return false;
   p.enabled = true;
-  o.policy = p;
+  o.mandate = p;
   return "Поручения действуют со следующего расчёта";
 }
 function deskPolicy(b) {
   const o = b.op,
-    p = o.policy || mandateDefaults;
+    p = o.mandate || mandateDefaults;
   const which = {
     fashion: {
       restock: "Продюсер · повторять последнюю модель",
@@ -116,7 +116,7 @@ function deskPolicy(b) {
           .join("") +
         buttons(
           doBtn("Передать поручения", "policy") +
-            (o.policy
+            (o.mandate
               ? doBtn(
                   p.enabled ? "Остановить" : "Возобновить",
                   "stopPolicy",
@@ -137,7 +137,7 @@ function deskPolicy(b) {
 }
 function delegate(b, f, d) {
   const o = b.op,
-    p = o.policy;
+    p = o.mandate;
   if (!p?.enabled) return;
   let rest = Math.min(
     p.daily,

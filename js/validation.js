@@ -114,8 +114,13 @@ function checkRegisters(b, list) {
         );
   }
   if (!o) return;
-  if (o.policy)
-    ok(typeof o.policy.enabled === "boolean" && validMandate(o.policy));
+  // Early development builds stored mandates under the bank's portfolio key.
+  if (b.type !== "bank" && o.policy && typeof o.policy === "object") {
+    o.mandate ??= o.policy;
+    delete o.policy;
+  }
+  if (o.mandate != null)
+    ok(typeof o.mandate.enabled === "boolean" && validMandate(o.mandate));
   if (o.activity)
     ok(
       o.activity.length <= 60 &&
@@ -230,6 +235,22 @@ function checkRegisters(b, list) {
               typeof x.paused === "boolean",
           ),
       );
+    for (const c of [
+      ...(h.campaigns || []),
+      ...h.social.map((x) => x.campaign).filter(Boolean),
+      ...(h.ambassadors || []),
+    ]) {
+      for (const k of [
+        "reach",
+        "customers",
+        "clicks",
+        "revenue",
+        "ran",
+        "planned",
+      ])
+        if (c[k] != null) ok(nat(c[k]));
+      if (c.automatic != null) ok(typeof c.automatic === "boolean");
+    }
     if (h.content)
       ok(
         rows(
@@ -295,6 +316,18 @@ function checkRegisters(b, list) {
             brandStoreTypes[r.kind] &&
             typeof r.name === "string" &&
             typeof r.open === "boolean" &&
+            (r.zone == null || [0, 1, 2].includes(r.zone)) &&
+            (r.staff == null ||
+              (nat(r.staff) && r.staff >= 1 && r.staff <= 100)) &&
+            (r.expanded == null || nat(r.expanded)) &&
+            (!r.last ||
+              [
+                r.last.traffic,
+                r.last.capacity,
+                r.last.orders,
+                r.last.cost,
+                r.last.revenue,
+              ].every(nat)) &&
             [r.sold, r.revenue, r.expense].every(nat),
         ) && h.retail.length <= 100,
       );

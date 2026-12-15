@@ -73,7 +73,7 @@ function sellDay({ b, o, f, d, staff, demand, roll }) {
   o.inbound = o.inbound.filter((x) => x.due > d);
   const rent = sumBy(stores, (x) => x.rent);
   let spendable = b.account - f.fixed - rent + f.principal;
-  if (o.manager && !o.policy?.restock)
+  if (o.manager && !o.mandate?.restock)
     for (const x of b.items) {
       const unit = vendorPrice(b, prod(x.id));
       if (

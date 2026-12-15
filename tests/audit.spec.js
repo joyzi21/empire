@@ -138,3 +138,35 @@ test("Telegram back, group allocation, alerts, charts and v1 file round trip", a
     ]),
   ).toEqual([2, cash - 10000, 1, true]);
 });
+test("localStorage holds 200 companies with 20,000 daily settlements and backup", async ({
+  page,
+}) => {
+  const stats = await page.evaluate(() => {
+    state.paused = true;
+    state.cash = 1e12;
+    for (let i = 1; i <= 200; i++) {
+      const b = makeBusiness("pickup", state.nextId++, 1e8);
+      state.businesses.push(b);
+      reportAction(b, "open", { place: i % 4, network: 1 });
+    }
+    for (let i = 0; i < 100; i++) advance(true);
+    if (!save(true)) return false;
+    advance(true);
+    return [
+      save(true),
+      localStorage.getItem(KEY).length,
+      localStorage.getItem(BACKUP).length,
+    ];
+  });
+  expect(stats[0]).toBe(true);
+  console.log("200 companies, snapshot and backup", stats.slice(1));
+  await page.reload();
+  expect(
+    await page.evaluate(() => [
+      saveOK,
+      state.businesses.length,
+      state.day,
+      state.businesses.at(-1).financeHistory.length,
+    ]),
+  ).toEqual([true, 200, 102, 101]);
+});
