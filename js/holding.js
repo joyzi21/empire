@@ -21,12 +21,7 @@ const supplyChain = {
       b.op.fleet + b.op.leases > sumBy(b.op.runs, (r) => r.count) &&
       b.op.team[0],
   ],
-  pickup: [
-    ["platform"],
-    "Местная выдача",
-    3500,
-    (b) => b.op.points && b.op.team[0],
-  ],
+  pickup: [["platform"], "Местная выдача", 3500, (b) => b.op.points],
   eventrent: [
     ["club", "factory"],
     "Прокат под проект",

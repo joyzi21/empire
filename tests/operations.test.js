@@ -11,6 +11,7 @@ function company(type) {
 for (const type of game()("Object.keys(industries)")) {
   test(type + " · forecast purity, payroll, save and insolvency", () => {
     const run = company(type);
+    if (type === "pickup") run('reportAction(b,"open",{place:0,network:0})');
     assert.ok(
       run(
         "const snapshot=JSON.stringify(b);forecast(b);snapshot===JSON.stringify(b)",

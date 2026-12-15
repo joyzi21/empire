@@ -76,48 +76,6 @@ industries.pickup = {
       "asset",
     );
   },
-  day({ o, f, staff, roll, demand }) {
-    const z = PICKUP_ZONES[o.zone],
-      net = PICKUP_NETWORKS[o.network],
-      sites = o.points;
-    const flow = Math.round(
-      sites *
-        z.traffic *
-        net.traffic *
-        demand *
-        (0.65 + o.rating / 200) *
-        (1 + o.hours * 0.15),
-    );
-    const served = Math.min(
-      flow,
-      z.capacity * sites,
-      Math.floor(75 * staff(0)),
-    );
-    const returns = Math.round(served * (0.09 + 0.05 * o.network)),
-      lost = served && roll(9) < 0.04 ? 1 : 0;
-    const penalty = Math.max(0, flow - served) * 7 + lost * z.ticket;
-    const kept = served - returns - lost;
-    f.revenue =
-      kept * Math.min(net.cap, z.ticket * net.rate) + returns * net.returnPay;
-    f.volume = kept;
-    f.cost = served * 4 + penalty;
-    f.fixed += sites * (monthToDay(z.rent * 0.42) + o.hours * 500);
-    o.rating = clamp(
-      o.rating + (lost ? -8 : served < flow * 0.65 ? -3 : served ? 1 : 0),
-      0,
-      100,
-    );
-    if (lost) f.incident = "Утрата или повреждение посылки";
-    f.metrics = {
-      Точки: sites,
-      "Посетители / обработано": flow + " / " + served,
-      Выкуплено: kept,
-      Оборот: money(kept * z.ticket),
-      Возвраты: returns,
-      "Потери и штрафы": money(penalty),
-      Рейтинг: o.rating + "/100",
-    };
-  },
 };
 industries.detail = {
   hint: "Планируй запись в боксы. Мойка быстрая, полировка и керамика требуют больше времени и расходников.",

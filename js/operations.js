@@ -311,7 +311,7 @@ function industryDay(original, actual = false) {
       f.revenue - f.cost - f.fixed - f.inventory - o.spent - depreciation,
     ) * 0.12,
   );
-  f.payroll = b.closed ? 0 : wages;
+  f.payroll = b.closed ? 0 : b.type === "pickup" ? pointPay(o) : wages;
   f.expenses = o.spent;
   f.depreciation = depreciation;
   f.cashDelta = f.revenue - f.cost - f.fixed - f.tax + f.principal;

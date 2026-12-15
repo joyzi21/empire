@@ -79,7 +79,11 @@ test("operational cards fit viewport, actions persist and chance is isolated", a
     state.cash = 1e10;
     state.paused = true;
   });
-  for (const id of await page.evaluate(() => Object.keys(industries))) {
+  for (const id of await page.evaluate(() =>
+    Object.keys(industries).filter(
+      (k) => !industries[k].command || k === "seller",
+    ),
+  )) {
     await page.evaluate((id) => startBusiness(id), id);
     await expect(page.locator(".industry h1")).toBeVisible();
     if (id === "seller")
