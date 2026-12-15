@@ -979,6 +979,15 @@ industries.orbit = {
       "asset",
     );
     add(
+      "audit",
+      "Независимая проверка на 30 дней",
+      280000,
+      o.license && !o.audit && o.team[1],
+      () => {
+        o.audit = 30;
+      },
+    );
+    add(
       "clients",
       "Подключить 500 виртуальных клиентов",
       180000,
@@ -1003,19 +1012,29 @@ industries.orbit = {
       turnover * (0.015 + (o.security ? 0.002 : 0.009)) +
       o.platform * 6500 +
       o.security * 6500;
-    if (d % 10 === 0 && roll(3) > 0.77 + 0.1 * o.limits + 0.05 * staff(1)) {
+    if (
+      o.license &&
+      d % 10 === 0 &&
+      roll(3) > 0.77 + 0.1 * o.limits + 0.05 * staff(1) + (o.audit ? 0.14 : 0)
+    ) {
       f.cost += 650000;
       f.incident = "Проверка · штраф";
     }
     if (b.account < 5e6)
       f.incident = "Резерв ниже 5 млн · операции остановлены";
+    f.virtualTurnover = turnover;
+    f.virtualPayout = payouts;
+    if (o.audit) o.audit--;
     o.customers = Math.floor(o.customers * (o.limits ? 0.994 : 0.98));
     f.metrics = {
       Клиенты: active,
       "Оборот симуляции": money(turnover),
       "Виртуальные выплаты": money(payouts),
       "Результат до расходов": signed(f.revenue),
-      Резерв: money(5000000),
+      "Обязательный резерв": money(5000000),
+      "Покрытие на начало": pct(Math.max(0, b.account) / 5000000),
+      "Аудит ещё, дней": o.audit || 0,
+      "Обработка и контроль": money(f.cost),
     };
   },
 };

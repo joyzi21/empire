@@ -183,3 +183,14 @@ test("manager does not book a detail shift twice", () => {
     ),
   );
 });
+test("operator cannot conceal payouts or renew active audit", () => {
+  const r = setup("orbit");
+  assert.ok(
+    r("['license','build','audit','clients'].every(act)&&!act('audit')"),
+  );
+  assert.ok(
+    r(
+      "day();o.audit===29&&b.last.virtualTurnover-b.last.virtualPayout===b.last.revenue",
+    ),
+  );
+});
