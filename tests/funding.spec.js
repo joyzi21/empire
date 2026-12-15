@@ -29,6 +29,8 @@ require("./journey")(
       await read(() => brandPreorderDebt(state.businesses[0].op.house)),
     ).toBeGreaterThan(0);
     await act("confirm-0");
+    await act("horizon-14");
+    await snap("calendar");
     await day(7);
     expect(
       await read(() => state.businesses[0].op.house.drops[0].preFulfilled),

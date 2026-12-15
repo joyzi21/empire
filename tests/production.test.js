@@ -196,3 +196,41 @@ test("calendar projects partial output even when a batch finishes outside the se
   );
   assert.ok(r("sumBy(productionProjection(h,60),x=>x.planned)===2100"));
 });
+test("combined owner withdrawal and optional expenses cannot consume advances and internal loan reserves", () => {
+  const r = brand();
+  assert.ok(r("plan({raise:true,windowDays:9})&&cmd('media-2',{media:0})"));
+  assert.ok(
+    r(
+      "day();const debt=brandPreorderDebt(h);o.debt=10000;debt>0&&ownerMove(b,-distributable(b))&&b.account===debt+10000&&!cmd('media-0',{media:0})",
+    ),
+  );
+});
+test("saved advertising plan charges only on publication and cannot override a running campaign", () => {
+  const r = brand();
+  assert.ok(
+    r(
+      "const prev=b.account;cmd('savepromo',{paidGoal:4,paidBudget:2400,paidDays:4,paidChannel:1})&&cmd('runpromo-0')&&!cmd('runpromo-0')&&b.account===prev",
+    ),
+  );
+  assert.ok(
+    r(
+      "day();h.social[1].campaign.spent===2400&&decodeSave(encodeSave(state)).businesses[0].op.house.presets[0].estimate>0",
+    ),
+  );
+});
+test("exclusive partner and audience compatibility influence simulated acquisition", () => {
+  const r = brand();
+  assert.ok(
+    r(
+      'b.level=4;const offer={ambassadorKind:0,dealType:2,ambassadorChannel:0};cmd("ambassador",offer)&&!cmd("ambassador",{...offer,ambassadorKind:1})',
+    ),
+  );
+  assert.ok(
+    r(
+      "ambassadorGrowth(b,0,0,2,false)>ambassadorGrowth(b,0,1,2,false)&&ambassadorGrowth(b,0,0,2,true)<ambassadorGrowth(b,0,0,2,false)",
+    ),
+  );
+  assert.ok(
+    r("day();h.ambassadors[0].gained>0&&decodeSave(encodeSave(state))"),
+  );
+});

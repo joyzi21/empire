@@ -512,6 +512,9 @@ function attributeBuyers(h, buyers, revenue, d) {
 }
 function campaignStats(c) {
   return (
+    (c.estimate != null
+      ? line("Оценка на первый день", c.estimate + " показов")
+      : "") +
     line("Охват / клиенты", (c.reach || 0) + " / " + (c.customers || 0)) +
     line("Конверсия", c.reach ? pct((c.customers || 0) / c.reach) : "—") +
     line("Цена клиента", c.customers ? money(c.spent / c.customers) : "—") +
@@ -547,7 +550,7 @@ function marketingPanel(b) {
     card(
       "Источники",
       note(
-        "Учитываем клиентов, пришедших по рекламе в день покупки. Один новый клиент учитывается один раз. До обновления источники не записывались.",
+        "Распределяем новых клиентов по переходам в день покупки. Выручка по каналу оценена по среднему чеку. Один новый клиент учитывается один раз. До обновления источники не записывались.",
       ) +
         h.social
           .map((s, i) =>
@@ -633,5 +636,153 @@ function rivalFactor(p, l, price, d) {
     (1 -
       (((((priceGap + qualityGap) * share) / 100) * awareness) / 100) *
         (t.peak ? 1 : 0.4))
+  );
+}
+
+function promotionPlan(b, v) {
+  if (
+    !validInt(v.paidChannel, 0, 2) ||
+    !validInt(v.paidGoal, 0, 5) ||
+    !validInt(v.paidBudget, 1000, 1e6) ||
+    !validInt(v.paidDays, 1, 100)
+  )
+    return null;
+  const n = campaignGrowth(b, v.paidChannel, v.paidBudget, v.paidGoal);
+  return {
+    paidChannel: v.paidChannel,
+    paidGoal: v.paidGoal,
+    paidBudget: v.paidBudget,
+    paidDays: v.paidDays,
+    estimate: n * (18 + 5 * v.paidChannel),
+  };
+}
+function campaignGrowth(b, i, budget, goal) {
+  return reachLimit(
+    b,
+    Math.floor(
+      brandPaidGrowth(b, i, budget, goal) *
+        [1, 0.9, 0.45, 1.15, 0.72, 0.93][goal] *
+        (1 + 0.04 * executiveSkill(b.op.house, 2)),
+    ),
+  );
+}
+function planPreview(b, v) {
+  const p = promotionPlan(b, v);
+  return p
+    ? "План на период " +
+        money(p.paidBudget * p.paidDays) +
+        ". Ориентир первого дня · " +
+        p.estimate +
+        " показов. Охват зависит от насыщения аудитории."
+    : "Проверь дневной бюджет и срок.";
+}
+function marketingPresets(b) {
+  const h = b.op.house;
+  return (
+    '<p class="muted" id="adEstimate">' +
+    esc(
+      planPreview(b, {
+        paidChannel: 0,
+        paidGoal: 0,
+        paidDays: 7,
+        paidBudget: 10000,
+      }),
+    ) +
+    "</p>" +
+    doBtn(
+      "Сохранить настройки",
+      "savepromo",
+      (h.presets || []).length >= 6,
+      "secondary",
+    ) +
+    (h.presets || [])
+      .map(
+        (x, i) =>
+          "<details><summary>" +
+          media[x.paidChannel] +
+          " · " +
+          campaignGoals[x.paidGoal] +
+          " · " +
+          money(x.paidBudget) +
+          "/д. × " +
+          x.paidDays +
+          "</summary>" +
+          note(planPreview(b, x)) +
+          buttons(
+            doBtn(
+              "Запустить по шаблону",
+              "runpromo-" + i,
+              !!h.social[x.paidChannel].campaign?.remaining,
+            ) + doBtn("Удалить", "delpromo-" + i, false, "secondary"),
+          ) +
+          "</details>",
+      )
+      .join("")
+  );
+}
+function ambassadorAudience(i) {
+  return {
+    audience: brandAmbassadors[i][4] * 1000,
+    engagement: [0.09, 0.06, 0.035, 0.075, 0.05, 0.08, 0.04][i],
+    reputation: [68, 83, 94, 74, 89, 71, 86][i],
+    channel: [0, 1, 2, 0, 2, 1, 0][i],
+    risk: 0.05 + 0.01 * i,
+  };
+}
+function ambassadorGrowth(b, i, j, deal, weak) {
+  const h = b.op.house,
+    a = ambassadorAudience(i),
+    s = h.social[j];
+  const target = j === h.target ? 1.2 : 0.85,
+    match = j === a.channel ? 1.1 : 0.9;
+  const contacts = a.audience * a.engagement * (0.5 + a.reputation / 150);
+  return reachLimit(
+    b,
+    Math.min(
+      Math.floor(a.audience / 25),
+      Math.floor(
+        ((contacts / 70) *
+          (weak ? 0.15 : 1) *
+          target *
+          match *
+          (1 + 0.3 * deal) *
+          (0.65 + b.reputation / 100)) /
+          (1 + s.followers / 300000),
+      ),
+    ),
+  );
+}
+function talentBrief(b) {
+  const h = b.op.house;
+  return (
+    "<details><summary>Аудитории и риски</summary>" +
+    note(
+      "Прогноз дневного охвата на основном канале при обычном договоре. Повторные показы и низкий отклик снижают результат.",
+    ) +
+    brandAmbassadors
+      .map((p, i) => {
+        const { audience, engagement, reputation, channel, risk } =
+          ambassadorAudience(i);
+        const reach = 25 * ambassadorGrowth(b, i, h.target, 1, false);
+        return (
+          line(
+            talentNames[i] + " · аудитория " + audience.toLocaleString("ru-RU"),
+            "до " + reach.toLocaleString("ru-RU") + " показов",
+          ) +
+          note(
+            "Вовлечённость " +
+              pct(engagement) +
+              " · риск слабого отклика " +
+              pct(risk) +
+              " · рейтинг " +
+              reputation +
+              "/100. Подходит канал " +
+              media[channel] +
+              ".",
+          )
+        );
+      })
+      .join("") +
+    "</details>"
   );
 }

@@ -105,9 +105,9 @@ function brandTeamDay(b,f,d) {
     if(!x.remaining)continue;
     const p=brandAmbassadors[x.kind];
     if(!affordable(p[2])){x.paused=true;continue}
-    x.paused=false;f.fixed+=p[2];x.spent+=p[2];x.remaining--;
-    const channel=h.social[x.channel],risk=noise(d,x.kind+65)<.05+.01*x.kind;
- const growth=reachLimit(b,Math.floor(p[4]*(risk?.15:1)*(x.channel===h.target?1.2:.85)*(1+.3*(x.deal||0))*(.65+b.reputation/100)/(1+channel.followers/300000)));
+    x.paused=false;f.promotion=(f.promotion||0)+p[2];f.fixed+=p[2];x.spent+=p[2];x.remaining--;
+    const channel=h.social[x.channel],risk=noise(d,x.kind+65)<ambassadorAudience(x.kind).risk;
+ const growth=ambassadorGrowth(b,x.kind,x.channel,x.deal||0,risk);
  x.ran=d;x.clicks=growth;x.reach=(x.reach||0)+growth*25;
     channel.followers+=growth;o.audience+=growth;x.gained+=growth;
     h.heat=Math.min(120,h.heat+8);h.awareness=Math.min(100,h.awareness+1);
@@ -133,7 +133,7 @@ function brandCampaignDay(b, f) {
       continue;
     }
     c.paused = false;
-    const growth = reachLimit(b,Math.floor(brandPaidGrowth(b,i,c.budget,c.goal)*[1,.9,.45,1.15,.72,.93][c.goal]*(1+.04*executiveSkill(h,2))));
+    const growth=campaignGrowth(b,i,c.budget,c.goal);
     s.paid=(s.paid||0)+growth;
     c.ran=state.day;c.clicks=Math.round(growth*[.45,.9,1.6,.25,1.5,.8][c.goal]);c.reach=(c.reach||0)+growth*(18+5*i);
     f.promotion=(f.promotion||0)+c.budget;
@@ -252,10 +252,12 @@ function studioAction(b, id, v, automated) {
   if(action==="ambassador"){
     const p=brandAmbassadors[v.ambassadorKind];
     const deal=v.dealType??1;
+    if(h.ambassadors?.some(x=>x.remaining&&(x.deal===2||deal===2)))return false;
     if(!p||!deals[deal]||!validInt(v.ambassadorChannel,0,2)||b.level<talentEntry[v.ambassadorKind]||
     h.ambassadors?.some(x=>x.remaining&&x.kind===v.ambassadorKind)||
       (h.ambassadors||[]).filter(x=>x.remaining).length>=3||
       !transact(b,p[1]*[.2,1,1.5,2][deal],"Контракт · "+p[0]))return false;
+    if((h.ambassadors||[]).length>=60)h.ambassadors.splice(h.ambassadors.findIndex(x=>!x.remaining),1);
     (h.ambassadors??=[]).push({kind:v.ambassadorKind,channel:v.ambassadorChannel,deal,remaining:deal?p[3]:1,spent:p[1]*[.2,1,1.5,2][deal],gained:0});
     return "Контракт подписан";
   }
@@ -276,15 +278,23 @@ function studioAction(b, id, v, automated) {
     const r=h.retail?.[+index];if(!r||b.closed)return false;
     r.open=!r.open;return r.open?"Точка открыта":"Точка приостановлена";
   }
+  if(action==="savepromo"){
+    const preset=promotionPlan(b,v);
+    if(!preset||(h.presets||[]).length>=6)return false;
+    (h.presets??=[]).push(preset);
+    return "Настройки сохранены";
+  }
+  if(action==="delpromo"&&h.presets?.[+index]){h.presets.splice(+index,1);return "Шаблон удалён"}
+  if(action==="runpromo"&&h.presets?.[+index])return studioAction(b,"campaign",h.presets[+index]);
   if (action === "campaign") {
     const s = h.social[v.paidChannel];
     if (!s || b.closed || s.campaign?.remaining ||
         !validInt(v.paidBudget, 1000, 1000000) ||
         !validInt(v.paidDays, 1, 100) ||
         !validInt(v.paidGoal, 0, 5) ||
-        b.account < v.paidBudget) return false;
+        distributable(b) < v.paidBudget) return false;
     if(s.campaign){(h.campaigns??=[]).push(s.campaign);h.campaigns=h.campaigns.slice(-30)}
-    s.campaign = { planned:v.paidBudget*v.paidDays,budget: v.paidBudget, remaining: v.paidDays, goal: v.paidGoal, spent: 0, gained: 0 };
+    s.campaign = {estimate:promotionPlan(b,v).estimate, planned:v.paidBudget*v.paidDays,budget: v.paidBudget, remaining: v.paidDays, goal: v.paidGoal, spent: 0, gained: 0 };
     return "Кампания запущена · оплата ежедневно при наличии средств";
   }
   if (action === "stopcampaign") {
@@ -772,8 +782,8 @@ function brandDesk(b) {
             (h.smm?line("Статус",h.smm.enabled?"Работает":"Отключён")+line("Публикации",h.smm.posts)+line("Новые подписчики",h.smm.gained)+line("Расходы",money(h.smm.spent))+
             (h.smm.enabled?doBtn("Отключить","stopsmm",false,"secondary"):""):""))+
           card("Амбассадоры",note("До трёх активных контрактов. Ежедневные расходы и прирост аудитории учитываются в расчёте дня.")+
-            choice("ambassadorKind","Партнёр",brandAmbassadors.map((p,i)=>talentNames[i]+" · "+p[0]+" · "+money(p[1])+" + "+money(p[2])+"/д. · "+p[3]+" дн."))+
-            note("Цена в списке за амбассадорство. Разовое размещение стоит 20%, эксклюзив 150%, именная серия 200%. Дневной гонорар добавляется отдельно.")+choice("dealType","Договор",deals,1)+choice("ambassadorChannel","Канал",media)+doBtn("Подписать контракт","ambassador")+
+            talentBrief(b)+choice("ambassadorKind","Партнёр",brandAmbassadors.map((p,i)=>talentNames[i]+" · "+p[0]+" · "+money(p[1])+" + "+money(p[2])+"/д. · "+p[3]+" дн."))+
+            note("Цена в списке за амбассадорство. Разовое размещение стоит 20%, эксклюзив 150%, именная серия 200%. Дневной гонорар добавляется отдельно. Эксклюзив исключает другие контракты до окончания срока.")+choice("dealType","Договор",deals,1)+choice("ambassadorChannel","Канал",media)+doBtn("Подписать контракт","ambassador")+
             (h.ambassadors||[]).filter(x=>x.remaining).map(x=>line(brandAmbassadors[x.kind][0],x.remaining+" дн. · +"+x.gained+" · "+money(x.spent)+(x.paused?" · пауза":""))).join(""))+
           card(
             "Контент · разовые действия",
@@ -795,7 +805,7 @@ function brandDesk(b) {
             choice("paidGoal", "Цель", campaignGoals) +
             field("paidBudget", "Бюджет в день, ₽", 10000, 1000, 1000000) +
             field("paidDays", "Срок, игровых дней", 7, 1, 100) +
-            doBtn("Запустить кампанию", "campaign") +
+            doBtn("Запустить кампанию", "campaign") + marketingPresets(b) +
             h.social.map((s, i) => s.campaign ?
               card(media[i] + " · " + (s.campaign.remaining ? (s.campaign.paused ? "Пауза · нет средств" : "Активна") : "Завершена"),
                 line("Осталось дней", s.campaign.remaining) +

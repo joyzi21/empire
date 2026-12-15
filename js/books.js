@@ -66,12 +66,13 @@ const validInt = (n, min = 0, max = 1e7) =>
   Number.isSafeInteger(n) && n >= min && n <= max;
 const doBtn = (label, id, disabled = false, style = "primary") =>
   btn(label, "do:" + id, style, disabled);
-function transact(b, amount, reason, kind = "expense") {
+function transact(b, amount, reason, kind = "expense", funded = 0) {
   if (
     !b ||
     !validInt(amount, 0, 1e13) ||
     b.closed ||
     b.account < amount ||
+    (b.op?.house && amount > distributable(b) + funded) ||
     saveProblem ||
     !saveOK
   )

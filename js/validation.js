@@ -246,11 +246,25 @@ function checkRegisters(b, list) {
         "clicks",
         "revenue",
         "ran",
+        "estimate",
         "planned",
       ])
         if (c[k] != null) ok(nat(c[k]));
       if (c.automatic != null) ok(typeof c.automatic === "boolean");
     }
+    if (h.presets != null)
+      ok(
+        h.presets.length <= 6 &&
+          rows(
+            h.presets,
+            (x) =>
+              [0, 1, 2].includes(x.paidChannel) &&
+              campaignGoals[x.paidGoal] &&
+              validInt(x.paidBudget, 1000, 1e6) &&
+              validInt(x.paidDays, 1, 100) &&
+              nat(x.estimate),
+          ),
+      );
     if (h.content)
       ok(
         rows(
@@ -299,6 +313,7 @@ function checkRegisters(b, list) {
             brandAmbassadors[x.kind] &&
             [0, 1, 2].includes(x.channel) &&
             [x.remaining, x.spent, x.gained].every(nat) &&
+            (x.deal == null || [0, 1, 2, 3].includes(x.deal)) &&
             x.remaining <= brandAmbassadors[x.kind][3],
         ),
       );

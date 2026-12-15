@@ -474,3 +474,12 @@ document.addEventListener("click", (e) => {
     ),
   );
 });
+document.addEventListener("input", (e) => {
+  if (
+    !["paidBudget", "paidDays", "paidChannel", "paidGoal"].includes(e.target.id)
+  )
+    return;
+  const b = state.businesses.find((x) => x.id === detailId);
+  if (b?.op?.house && $("#adEstimate"))
+    $("#adEstimate").textContent = planPreview(b, formValues());
+});

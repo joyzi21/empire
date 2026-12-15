@@ -93,13 +93,7 @@ function opLock(b) {
 function distributable(b) {
   const o = b.op;
   if (!o) return Math.max(0,b.account-agencyAdvances(b));
-  return Math.max(
-    0,
-    Math.min(
-      b.account - (industries[b.type].reserve?.(o, b) || 0),
-      b.account - (o.debt || 0),
-    ),
-  );
+  return Math.max(0,b.account - (industries[b.type].reserve?.(o,b)||0) - (o.debt||0));
 }
 function operationCommands(b) {
   const o = b.op,

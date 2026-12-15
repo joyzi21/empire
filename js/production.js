@@ -45,7 +45,11 @@ function fundOrder(b, x, f) {
   if (!x?.funding || x.end || dueCustomers(x) < x.target || b.closed)
     return false;
   const free =
-    b.account + (f?.principal || 0) - brandPreorderDebt(h) + dueCustomers(x);
+    b.account +
+    (f?.principal || 0) -
+    (b.op.debt || 0) -
+    brandPreorderDebt(h) +
+    dueCustomers(x);
   if (
     free < x.production ||
     !scheduleLines(h, x.lines, x.productionMode, Math.max(state.day, x.slot), x)
@@ -53,7 +57,13 @@ function fundOrder(b, x, f) {
     return false;
   if (f) f.principal -= x.production;
   else if (
-    !transact(b, x.production, "Подтверждение пошива · " + x.name, "stock")
+    !transact(
+      b,
+      x.production,
+      "Подтверждение пошива · " + x.name,
+      "stock",
+      dueCustomers(x),
+    )
   )
     return false;
   x.funding = false;
