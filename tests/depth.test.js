@@ -89,3 +89,12 @@ test("site investment, separate staff and parent sale lock", () => {
     r("day();decodeSave(JSON.stringify(state)).businesses[1].parentId===1"),
   );
 });
+test("IT capacity rejects only new users", () => {
+  const r = setup("it");
+  assert.ok(
+    r(
+      "o.releaseNo=1;o.fit=90;o.clients=300;o.marketing=1;day();o.clients<=300&&act('cloud')&&act('campaign')",
+    ),
+  );
+  assert.ok(r("day();o.clients>300"));
+});

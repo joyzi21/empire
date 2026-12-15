@@ -28,6 +28,16 @@ industries.it = {
   lock: (o) => (o.work ? "Заверши проект" : ""),
   reserve: (o) => (o.dilution ? 900000 : 0),
   actions(b, o, add) {
+    add(
+      "cloud",
+      "Кластер · ещё 600 клиентов и 4 000 ₽/д.",
+      160000,
+      o.releaseNo > 0,
+      () => {
+        o.clusters = (o.clusters || 0) + 1;
+      },
+      "asset",
+    );
     add("outsource", "B2B · 320 000 ₽ за 6 дней", 12000, !o.work, () => {
       o.work = 500;
       o.due = state.day + 5;
@@ -38,6 +48,11 @@ industries.it = {
       85000,
       o.progress >= 6 && o.team[2],
       () => {
+        (o.versions ??= []).push({
+          day: state.day,
+          bugs: o.bugs,
+          clients: o.clients,
+        });
         o.releaseNo++;
         o.progress = 0;
         o.fit = clamp(o.fit + 15 - o.bugs, 0, 95);
@@ -145,7 +160,16 @@ industries.it = {
           roll(9),
       ),
     );
-    o.clients = clamp(o.clients + leads - churn, 0, b.level * 3000);
+    const capacity = 300 + 600 * (o.clusters || 0) + 120 * o.groups;
+    const rejected = Math.max(
+      0,
+      leads - Math.max(0, capacity - o.clients + churn),
+    );
+    o.clients += leads - churn - rejected;
+    if (rejected)
+      f.incident =
+        "Отказано в подключении · " + rejected + ". Расширь кластер.";
+    f.fixed += (o.clusters || 0) * 4000;
     if (o.releaseNo && o.fit === 0 && !o.clients) {
       o.releaseNo = 0;
       f.incident = "Продукт закрыт · исследуй рынок и подготовь новый MVP";
@@ -167,11 +191,14 @@ industries.it = {
       "Ошибки / техдолг": o.bugs + " / " + o.debtTech,
       "Спрос на продукт": pct(o.fit / 100),
       Подписчики: o.clients,
-      "Новые / ушли": leads + " / " + churn,
-      MRR: money(mrr),
-      CAC: leads
-        ? money((o.marketing * 30000 + 3800 * o.team[3]) / leads)
-        : "—",
+      "Новые / ушли": leads - rejected + " / " + churn,
+      "Ёмкость серверов": capacity,
+      "Не подключились": rejected,
+      "Месячная выручка подписок": money(mrr),
+      "Затраты на привлечение клиента":
+        leads > rejected
+          ? money((o.marketing * 30000 + 3800 * o.team[3]) / (leads - rejected))
+          : "—",
       "Затраты на инфраструктуру": money(
         o.clients * 65 + o.groups * 12000 + o.bugs * 250,
       ),
