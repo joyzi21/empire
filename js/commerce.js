@@ -1,4 +1,9 @@
 "use strict";
+function deliveryCost(o, v, n) {
+  return Math.round(
+    n * v.ship * (o.delivery ? 0.77 : 1) * (o.services.logistics ? 0.65 : 1),
+  );
+}
 function vendorPrice(b, p) {
   const o = b.op;
   return o
@@ -55,6 +60,7 @@ industries.seller = {
   },
   extra(b) {
     return (
+      '<div id="products-section"></div>' +
       section("Ассортимент · " + autoUsed(b) + " / " + sellerCapacity(b)) +
       '<div class="panel"><label>Реклама, ₽ в сутки<input type="number" id="shopads" value="' +
       b.ads +
@@ -135,12 +141,7 @@ industries.seller = {
         f.volume += sold;
         f.revenue += price * sold;
         fee += Math.round(price * sold * v.fee);
-        ship += Math.round(
-          (orders + ret) *
-            v.ship *
-            (fbo ? 0.77 : 1) *
-            (o.services.logistics ? 0.65 : 1),
-        );
+        ship += deliveryCost(o, v, orders + ret);
       }
     }
     b.stockValue = sumBy(b.items, (x) => x.value);

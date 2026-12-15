@@ -69,6 +69,14 @@ industries.it = {
       "none",
     );
     add(
+      "global",
+      "Локализация за рубежом",
+      550000,
+      b.level >= 3 && o.releaseNo && !o.global,
+      () => (o.global = true),
+      "asset",
+    );
+    add(
       "acquire",
       "Купить студию и 120 подписок",
       2200000,
@@ -121,7 +129,10 @@ industries.it = {
     const price = [2400, 4800, 9000][o.plan];
     const leads = o.releaseNo
       ? Math.floor(
-          (demand * staff(3) * (10 + o.marketing * 90 + o.groups * 4) * o.fit) /
+          (demand *
+            staff(3) *
+            (10 + o.marketing * 90 + o.groups * 4 + (o.global ? 10 : 0)) *
+            o.fit) /
             100 /
             (1 + o.plan * 0.65),
         )
@@ -145,6 +156,7 @@ industries.it = {
       f.incident = "Сбой релиза · продукт теряет аудиторию";
     }
     f.revenue += monthToDay(mrr);
+    if (o.global) f.fixed += 13000;
     f.volume += o.clients;
     f.cost += o.clients * 65 + o.groups * 12000 + o.bugs * 250;
     f.cost += (Math.max(0, f.revenue - f.fixed - f.cost) * o.dilution) / 100;
@@ -160,6 +172,9 @@ industries.it = {
       CAC: leads
         ? money((o.marketing * 30000 + 3800 * o.team[3]) / leads)
         : "—",
+      "Затраты на инфраструктуру": money(
+        o.clients * 65 + o.groups * 12000 + o.bugs * 250,
+      ),
       "Ваша доля": pct(1 - o.dilution / 100),
     };
     o.marketing = 0;
@@ -279,6 +294,9 @@ industries.logistics = {
       Загрузка: pct((busy + count) / (total || 1)),
       "Тонн в рейс": count * [2, 12, 20][route],
       "Новый контракт": money(pay),
+      "Сроки рейсов":
+        o.runs.map((x) => "д. " + x.end + " · " + money(x.pay)).join(", ") ||
+        "—",
       "Порожних возвратов": loaded ? 0 : count,
       Топливо: money(fuel),
       Повреждения: money(damage),
@@ -582,6 +600,9 @@ industries.bank = {
       Лицензия: o.licensed ? "Да" : "Нет",
       "Капитал на начало": money(equity),
       Достаточность: bankRisk(o) ? pct(equity / bankRisk(o)) : "—",
+      Ликвидность: o.deposits ? pct((liquid - issue) / o.deposits) : "—",
+      "Новые кредиты": money(issue),
+      "Привлечено вкладов": money(deposits),
       Вклады: money(o.deposits),
       Снятия: money(withdrawals),
       Розница: money(o.retail),

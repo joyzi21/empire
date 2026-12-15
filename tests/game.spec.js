@@ -132,3 +132,30 @@ test("legacy conversion is opt-in and creates a restorable backup", async ({
     ),
   ).toBeUndefined();
 });
+test("seller procures, lists and closes the day through controls", async ({
+  page,
+}) => {
+  await page.goto("/#business");
+  const click = (id) =>
+    page
+      .locator('[data-action="' + id + '"]')
+      .first()
+      .click({ timeout: 4000 });
+  await click("start:seller");
+  await page.locator("#confirmModal").click();
+  await click("op:set-delivery-1");
+  await click("jump:products");
+  await page.locator("#qty-case").fill("10");
+  await click("shopbuy:case");
+  await click("jump:stock");
+  await click("shoplist:case|vendo");
+  await page.locator("#nextDay").click();
+  await click("jump:result");
+  expect(
+    await page.evaluate(() => state.businesses[0].last.volume),
+  ).toBeGreaterThan(0);
+  await page.reload();
+  expect(
+    await page.evaluate(() => state.businesses[0].items[0].qty),
+  ).toBeLessThan(10);
+});

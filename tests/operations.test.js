@@ -232,3 +232,22 @@ test("all active listings can be acquired and exit without instant arbitrage", (
     r("advance(true);decodeSave(JSON.stringify(state)).businesses.length===16"),
   );
 });
+test("license is bounded and has a finite royalty term", () => {
+  const r = company("label");
+  assert.ok(r('act("rights")&&act("license")&&!act("license")'));
+  assert.equal(r("for(let i=0;i<20;i++)day();b.op.catalog[0].license"), 0);
+  assert.ok(r('act("license")'));
+});
+test("manager orders are cash purchases and preview is detached", () => {
+  const r = company("seller");
+  assert.ok(
+    r(
+      'b.items=[{id:"case",qty:0,value:0,prices:{vendo:690},listed:["vendo"]}];b.op.manager=true;forecast(b);b.items[0].qty===0',
+    ),
+  );
+  assert.ok(
+    r(
+      "const cash=b.account;day();const f=b.last;f.principal<0&&cash+f.cashDelta===b.account&&b.stockValue+f.inventory===-f.principal",
+    ),
+  );
+});

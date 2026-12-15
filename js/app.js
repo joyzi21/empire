@@ -127,6 +127,10 @@ document.addEventListener("click", (e) => {
           ? finish("Правила обновлены")
           : toast("Переход не выполнен. Проверь сохранение.", true),
     );
+  if (a === "jump" && b?.op)
+    return document
+      .getElementById(arg + "-section")
+      ?.scrollIntoView({ block: "start" });
   if (a === "deal")
     return deal(b, arg)
       ? finish("Расчёт выполнен")

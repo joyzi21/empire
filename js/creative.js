@@ -251,7 +251,9 @@ industries.factory = {
           n +
           " шт. / " +
           (n === 250 ? 6 : n === 1500 ? 19 : 26) +
-          " дн.",
+          " дн. · " +
+          money(n === 250 ? 2040 : 1690) +
+          "/шт.",
         0,
         o.pattern && !o.order && o.fabric >= n,
         () => {
@@ -574,6 +576,13 @@ industries.club = {
     f.metrics = {
       Событие: o.booked ? ["Диджей", "Рейв", "Концерт"][o.theme] : "Нет брони",
       "Бюджет программы": money(o.budget),
+      "Порог посещаемости": Math.ceil(
+        (f.fixed + (o.budget || nightCost(o))) /
+          (1500 + o.theme * 400 + 820 * 0.64 - 210),
+      ),
+      "Результат события": o.booked
+        ? signed(f.revenue - o.budget - f.fixed - bar * 0.36 - 210 * n)
+        : "—",
       "Спрос / вместимость": audience + " / " + cap,
       Вход: n,
       Билеты: money(tickets),
@@ -620,7 +629,14 @@ industries.label = {
         !talents[a.id] ||
         !Number.isFinite(a.pop) ||
         !Number.isInteger(a.until),
-    ) || o.catalog.some((x) => !x || !Number.isFinite(x.streams)),
+    ) ||
+    o.catalog.some(
+      (x) =>
+        !x ||
+        !Number.isFinite(x.streams) ||
+        x.streams < 0 ||
+        (x.license && (!Number.isSafeInteger(x.fee) || x.fee < 0)),
+    ),
   assets: (o) => sumBy(o.catalog, (x) => Math.round(x.streams * 0.2)),
   actions(b, o, add) {
     add(
@@ -657,6 +673,17 @@ industries.label = {
       o.catalog.length < 30,
       () => o.catalog.push({ streams: 340000, artist: -1 }),
       "stock",
+    );
+    add(
+      "license",
+      "Лицензировать трек на 20 дней",
+      5000,
+      o.catalog.some((t) => !t.license),
+      () => {
+        const track = o.catalog.find((t) => !t.license);
+        track.license = 20;
+        track.fee = Math.round(track.streams * 0.003);
+      },
     );
     for (const a of o.artists) {
       const cost =
@@ -695,6 +722,7 @@ industries.label = {
       : "",
   day({ o, f, d, demand, roll, staff }) {
     if (o.distributor) f.fixed += 5500;
+    let licensing = 0;
     let shows = 0,
       streams = 0;
     for (const a of o.artists) {
@@ -728,7 +756,13 @@ industries.label = {
         (a.release ? " · релиз " + a.release : "");
     }
     for (const track of o.catalog) {
-      const plays = Math.round(track.streams * demand);
+      if (track.license) {
+        licensing += track.fee;
+        track.license--;
+      }
+      const plays = Math.round(
+        track.streams * demand * (track.license ? 0.9 : 1),
+      );
       streams += plays;
       const cash = Math.round(plays * 0.085 * (0.8 + 0.1 * o.distributor));
       f.revenue += cash;
@@ -736,7 +770,9 @@ industries.label = {
       if (artist) artist.net += cash;
       track.streams = Math.floor(track.streams * 0.95);
     }
-    o.catalog = o.catalog.filter((x) => x.streams > 0);
+    o.catalog = o.catalog.filter((x) => x.streams > 0 || x.license);
+    f.revenue += licensing;
+    f.metrics["Лицензии"] = money(licensing);
     o.artists = o.artists.filter((a) => a.until > d);
     f.volume = streams;
     f.revenue += shows;

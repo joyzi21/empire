@@ -1386,3 +1386,21 @@ dialog .row {
 .industry h3 {
   overflow-wrap: anywhere;
 }
+.industry [id$="-section"] {
+  scroll-margin-top: 92px;
+}
+.industry .tabs {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.industry .tabs button {
+  min-height: 42px;
+}
+#chance summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+#chance .row {
+  flex-wrap: wrap;
+  margin-block: 10px;
+}

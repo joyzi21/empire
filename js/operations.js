@@ -392,10 +392,46 @@ function industryDetail(b) {
         ),
       );
   }
+  const buildGroups = (kind) =>
+    '<div class="grid two">' +
+    [...groups]
+      .filter(
+        ([k]) =>
+          kind ===
+          (k === "Развитие"
+            ? "growth"
+            : m.roles.some(([role]) => k.startsWith(role + " · "))
+              ? "team"
+              : "control"),
+      )
+      .map(([k, v]) =>
+        panel(
+          "<h3>" + esc(k) + '</h3><div class="row">' + v.join("") + "</div>",
+        ),
+      )
+      .join("") +
+    "</div>";
   return (
     '<div class="industry">' +
     btn("← Все предприятия", "go:business", "secondary") +
     heading(stages[b.level - 1], b.name, m.hint) +
+    '<div class="tabs">' +
+    [
+      ["forecast", "Прогноз"],
+      ["control", "Операции"],
+      ...(b.type === "seller"
+        ? [
+            ["products", "Товары"],
+            ["stock", "Склад"],
+          ]
+        : []),
+      ["team", "Команда"],
+      ["growth", "Развитие"],
+      ["result", "Отчёты"],
+    ]
+      .map(([id, name]) => btn(name, "jump:" + id, "secondary"))
+      .join("") +
+    "</div>" +
     '<div class="grid three">' +
     stat("Репутация", b.reputation + "/100") +
     stat("Успешные дни", o.wins) +
@@ -440,19 +476,21 @@ function industryDetail(b) {
         )
       : "") +
     projectPanel(b) +
+    '<div id="forecast-section"></div>' +
     section("Прогноз на сегодня") +
     panel(metrics(f) + (f.incident ? "<p>" + esc(f.incident) + "</p>" : "")) +
+    '<div id="control-section"></div>' +
     section("Управление") +
+    buildGroups("control") +
     (m.extra?.(b, o) || "") +
-    '<div class="grid two">' +
-    [...groups]
-      .map(([k, v]) =>
-        panel(
-          "<h3>" + esc(k) + '</h3><div class="row">' + v.join("") + "</div>",
-        ),
-      )
-      .join("") +
-    "</div>" +
+    '<div id="team-section"></div>' +
+    section("Команда") +
+    buildGroups("team") +
+    '<div id="growth-section"></div>' +
+    section("Развитие") +
+    buildGroups("growth") +
+    '<p class="muted">Для расширения нужны прибыль за всё время, все должности, обучение, репутация и успешные дни. Управляющий доступен с городского уровня.</p>' +
+    '<div id="result-section"></div>' +
     (b.type === "club"
       ? section("Прошедшие события") +
         panel(
