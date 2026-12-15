@@ -1,0 +1,266 @@
+"use strict";
+function accountPanel(b) {
+  return `<div class="panel account-panel"><div class="eyebrow">РАСЧЁТНЫЙ СЧЁТ · ${esc(b.name)}</div><div class="money ${b.account < 0 ? "negative" : ""}">${money(b.account || 0)}</div><p class="muted">Личные средства: ${money(state.cash)}</p><div class="row"><input id="bizAmount" type="number" min="1" placeholder="Сумма, ₽">${btn("Пополнить", "bizfund", "primary")}${btn("Вывести", "bizwithdraw", "secondary")}</div><small class="muted">Закупки и расходы списываются со счёта компании. Отрицательный остаток — задолженность по расходам.</small><div class="row" style="margin-top:12px">${btn("Оценить и продать", "market-sell:" + b.id, "secondary")}</div></div>`;
+}
+function detail() {
+  const b = state.businesses.find((x) => x.id === detailId);
+  if (!b) return businesses();
+  if (b.type === "ads")
+    return accountPanel(b) + analyticsPanel(b) + agencyDetail(b);
+  if (b.type === "eventrent")
+    return accountPanel(b) + analyticsPanel(b) + rentalDetail(b);
+  if (special(b)) return accountPanel(b) + analyticsPanel(b) + shopDetail(b);
+  if (foodBusiness(b))
+    return accountPanel(b) + analyticsPanel(b) + foodDetail(b);
+  if (b.type === "pickup")
+    return accountPanel(b) + analyticsPanel(b) + pickupDetail(b);
+  const c = cat(b.type),
+    p = prod(b.product),
+    inv = inventory(b),
+    trade = isTrade(b),
+    up = upgradeCost(b);
+  return (
+    accountPanel(b) +
+    analyticsPanel(b) +
+    `<div class="row" style="margin-bottom:18px">${btn("← Все предприятия", "go:business", "secondary")}</div><div class="detail-title">${tileIcon(c.icon)}<div><div class="eyebrow">${esc(c.category)} / УРОВЕНЬ ${b.level}</div><h1>${esc(b.name)}</h1><p>${esc(c.desc)}</p></div></div><div class="grid three">${stat("Всего заработано", money(b.total), b.total >= 0 ? "positive" : "negative")}${stat("Прошлый день", b.last ? signed(b.last.profit) : "—")}${stat("Статус", b.closed ? "Пауза" : "Активен", b.closed ? "muted" : "positive")}</div><div class="grid two" style="margin-top:12px">${stat("Репутация", Math.round(b.reputation ?? 35) + " / 100")}${stat("Дней работы компании", String(b.age || 0))}</div>${section("Операционное управление")}<div class="split"><div class="panel"><h3>Настройки бизнеса</h3><form class="form" id="settings" style="margin-top:16px">${trade ? `<label>Товар<select name="product" ${inv && b.stock > 0 ? "disabled" : ""}>${options(PRODUCTS, b.product, (p) => p.name)}</select></label><label>Поставщик<select name="supplier">${options(SUPPLIERS, b.supplier, (s) => s.name + " · " + s.desc)}</select></label><label>Канал продаж<select name="platform">${options(PLATFORMS, b.platform, (v) => v.name + " · " + Math.round(v.fee * 1000) / 10 + "%")}</select></label><label>Цена продажи, ₽<input type="number" min="1" max="1000000000" step="1" name="price" value="${b.price}"></label>` : `<label>Штат, от 1 до 8<input type="number" name="staff" min="1" max="8" value="${b.staff}"></label><label>${b.type === "platform" ? "Комиссия с заказа 2 500 ₽ (75–625 ₽)" : "Цена услуги / заказа, ₽"}<input type="number" name="servicePrice" min="${b.type === "platform" ? 75 : 1}" max="${b.type === "platform" ? 625 : 1000000000}" step="1" value="${b.type === "platform" ? clamp(servicePrice(b), 75, 625) : servicePrice(b)}"></label>`}<label>Рекламный бюджет в день, ₽<small>Реклама помогает получать заказы. Бюджет списывается ежедневно.</small><input type="number" name="ads" min="0" max="100000000" value="${b.ads}"></label>${btn("Сохранить настройки", "settings")}</form>${inv ? `<div class="notice">На складе: <strong>${b.stock} шт.</strong> ${b.stock ? `· средняя закупка ${money(b.stockCost)}` : ""}. Чтобы сменить товар, сначала распродай остаток.</div><div class="form"><label>Количество для закупки<input id="stockQty" type="number" min="1" max="10000" value="10"></label>${btn("Закупить товар", "stock", "secondary")}</div>` : ""}</div><div class="panel"><h3>Прогноз следующего дня</h3><p style="margin-top:5px">Расчёт обновляется при изменении настроек. Фактические продажи колеблются; ориентир не гарантия.</p><div id="forecast">${forecastHTML(b)}</div>${b.last ? `<div class="notice">Последний расчёт: ${b.last.blocked ? "пауза из-за нехватки денег" : money(b.last.revenue) + " выручки · " + signed(b.last.profit) + " прибыли"}</div>` : ""}</div></div>${section("История продаж")}${historyHTML(b)}${section("Развитие компании")}<div class="grid two"><div class="tile"><h3>Улучшение · уровень ${b.level + 1}</h3><p>Повышает мощность, но требует опыта и средств. Нужно ${b.level * 5} дней работы и репутация не ниже ${Math.min(90, 35 + b.level * 5)}.</p><div class="cost">${money(up)}</div>${btn("Улучшить", "upgrade", "primary", !canUpgrade(b))}</div><div class="tile"><h3>Управление активом</h3><p>Приостанови операции (новых продаж не будет) или продай компанию.</p>${btn(b.closed ? "Возобновить" : "Приостановить", "toggle", "secondary")}${btn("Продать предприятие", "sell", "danger")}</div></div>`
+  );
+}
+
+const COMPANY_REFRESH = 10;
+let marketMode = "companies",
+  companyFilter = "all",
+  companySort = "price";
+const companyReasons = [
+  "Смена направления владельца",
+  "Переезд владельца",
+  "Продажа доли с полным выходом",
+  "Нужны средства для другого проекта",
+];
+function companyPeriod() {
+  return Math.floor((state.day - 1) / COMPANY_REFRESH);
+}
+function companyAssets(b) {
+  const c = cat(b.type);
+  return Math.round(
+    c.cost * (0.75 + 0.22 * (b.level - 1)) +
+      (b.stockValue || 0) +
+      (b.foodLots || [])
+        .filter((x) => x.expires > state.day)
+        .reduce((n, x) => n + x.qty * x.unit, 0),
+  );
+}
+function companyEarnings(b) {
+  const rows = (b.financeHistory || b.results || []).filter(
+    (r) =>
+      r.day < state.day && r.day >= state.day - 30 && Number.isFinite(r.profit),
+  );
+  return rows.length >= 10
+    ? {
+        profit: Math.round(
+          rows.reduce((n, r) => n + r.profit, 0) / rows.length,
+        ),
+        basis: "Факт / день · " + rows.length + " дн.",
+      }
+    : { profit: Math.round(forecast(b).profit), basis: "Прогноз / день" };
+}
+function companyValue(b, earnings) {
+  const assets = companyAssets(b);
+  return assets + Math.min(assets * 2, Math.max(0, earnings.profit) * 40);
+}
+function companyOffer(type, index) {
+  const period = companyPeriod(),
+    c = cat(type),
+    r = (k) => noise(period + 1, index * 101 + k),
+    lvl = 1 + Math.floor(r(2) * 3),
+    account = Math.round(c.cost * (0.28 + r(4) * 0.45));
+  const b = makeBusiness(type, -1000 - index, account);
+  b.level = lvl;
+  b.age = 30 + Math.floor(r(5) * 140);
+  b.reputation = 42 + Math.floor(r(6) * 52);
+  b.staff = 2 + Math.floor(r(7) * 3);
+  b.servicePrice = Math.round(
+    (servicePrices[type] || 1000) * (0.82 + r(8) * 0.46),
+  );
+  b.ads = Math.round(c.base * 0.015 * r(9));
+  if (type === "ads") {
+    const a = agency(b);
+    b.account = Math.max(account, 450000);
+    a.team = { design: 1, marketing: 1, tender: 1 };
+    a.auto = {
+      enabled: true,
+      strategy: "profit",
+      minMargin: 5,
+      hire: true,
+      lastDay: 0,
+      attempts: 0,
+      wins: 0,
+    };
+    a.rate = 110;
+    a.commission = 12;
+    b.ads = 0;
+  }
+  if (type === "pickup") {
+    b.pvzZone = PICKUP_ZONES[Math.floor(r(10) * PICKUP_ZONES.length)].id;
+    b.pvzStaff = 2;
+    b.pvzLocked = true;
+  }
+  if (type === "webshop") {
+    b.stock = 30 + Math.floor(r(11) * 50);
+    b.stockCost = prod(b.product).cost;
+    b.stockValue = b.stock * b.stockCost;
+  }
+  if (type === "seller") {
+    const p = PRODUCTS[0],
+      qty = 20 + Math.floor(r(11) * 50);
+    b.items = [
+      {
+        id: p.id,
+        qty,
+        value: qty * p.cost,
+        prices: { vendo: p.price },
+        listed: ["vendo"],
+      },
+    ];
+    b.stockValue = qty * p.cost;
+  }
+  if (type === "resale") {
+    const p = cars[0];
+    b.items = [
+      {
+        id: p.id,
+        qty: 1,
+        value: p.cost,
+        prices: { auto: p.price },
+        listed: [],
+        repaired: true,
+        arrivalDay: state.day,
+      },
+    ];
+    b.stockValue = p.cost;
+    b.account = Math.max(b.account, 45000);
+  }
+  if (foodBusiness(b)) {
+    b.staff = 2;
+    b.foodLots = [
+      ...new Set(MENUS[type].flatMap((x) => Object.keys(x[3]))),
+    ].map((key) => ({
+      key,
+      qty: 80,
+      unit: FOOD[key][1],
+      expires: state.day + FOOD[key][2],
+    }));
+  }
+  if (type === "eventrent") {
+    b.rental.qty = 3 + Math.floor(r(12) * 4);
+    b.rental.protect = true;
+    b.stockValue = b.rental.qty * RENT.unit;
+  }
+  if (type === "platform") b.servicePrice = 250;
+  const earnings = companyEarnings(b),
+    assets = companyAssets(b),
+    value = companyValue(b, earnings),
+    price = Math.ceil(b.account + value * (1.08 + r(13) * 0.14));
+  return {
+    key: period + "-" + type,
+    b,
+    earnings,
+    assets,
+    price,
+    reason: companyReasons[Math.floor(r(14) * companyReasons.length)],
+  };
+}
+function companyOffers() {
+  const period = companyPeriod(),
+    purchased = new Set(state.marketPurchases || []);
+  return CATALOG.filter(
+    (c) =>
+      c.id !== "bank" &&
+      (DEV ||
+        (state.day >= gates(c).day &&
+          Math.max(
+            state.experience,
+            state.businesses.reduce((n, b) => Math.max(n, b.age || 0), 0),
+          ) >= gates(c).experience)),
+  )
+    .map((c) => companyOffer(c.id, CATALOG.indexOf(c)))
+    .filter((o) => !purchased.has(o.key));
+}
+function companyBuy(key, expected) {
+  const o = companyOffers().find((x) => x.key === key);
+  if (
+    !o ||
+    o.price !== expected ||
+    !Number.isSafeInteger(o.price) ||
+    state.cash < o.price ||
+    saveProblem ||
+    !saveOK
+  )
+    return false;
+  const b = o.b;
+  b.id = state.nextId++;
+  b.acquiredAt = state.day;
+  b.acquisitionPrice = o.price;
+  state.marketPurchases = (state.marketPurchases || []).filter((x) =>
+    x.startsWith(companyPeriod() + "-"),
+  );
+  state.marketPurchases.push(key);
+  change(-o.price, "Покупка готовой компании: " + b.name);
+  state.businesses.push(b);
+  return true;
+}
+function saleRestriction(b) {
+  if (b.account < 0) return "Сначала погаси отрицательный остаток";
+  if (b.type === "ads" && agency(b).contracts.length)
+    return "Заверши активные проекты";
+  if (b.type === "eventrent" && b.rental?.contracts.length)
+    return "Дождись возврата оборудования";
+  if (b.type === "resale" && b.items?.some((x) => x.repairUntil || x.queued))
+    return "Заверши ремонт автомобилей";
+  if (b.acquiredAt && state.day - b.acquiredAt < 10)
+    return (
+      "Повторная продажа доступна через " +
+      (10 - state.day + b.acquiredAt) +
+      " дн."
+    );
+  return "";
+}
+function companyBid(b) {
+  return Math.max(
+    0,
+    Math.floor(b.account + companyValue(b, companyEarnings(b)) * 0.8),
+  );
+}
+function companySell(id, expected) {
+  const b = state.businesses.find((x) => x.id === id);
+  if (
+    !b ||
+    saleRestriction(b) ||
+    companyBid(b) !== expected ||
+    !Number.isSafeInteger(state.cash + expected) ||
+    saveProblem ||
+    !saveOK
+  )
+    return false;
+  change(expected, "Продажа компании: " + b.name);
+  state.businesses = state.businesses.filter((x) => x.id !== id);
+  return true;
+}
+function askCompanySale(b) {
+  const reason = saleRestriction(b);
+  if (reason) return toast(reason, true);
+  const price = companyBid(b);
+  return confirmAction(
+    "Продать " + b.name + "?",
+    `Предложение покупателя: ${money(price)}. Сумма включает расчётный счёт ${money(b.account)}; компания, активы и настройки переходят покупателю.`,
+    () => {
+      if (!companySell(b.id, price))
+        return toast("Сделка недоступна или цена изменилась", true);
+      save();
+      go("market");
+      toast("Предприятие продано");
+    },
+  );
+}
+function marketTabs() {
+  return `<div class="tabs" style="margin-bottom:16px">${btn("Готовые компании", "market-tab:companies", marketMode === "companies" ? "primary" : "secondary")}${btn("Товары и поставщики", "market-tab:goods", marketMode === "goods" ? "primary" : "secondary")}</div>`;
+}
