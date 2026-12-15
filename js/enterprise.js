@@ -832,8 +832,28 @@ industries.oil = {
     permit: 0,
   },
   options: [["mode", "Загрузка", ["Полная", "Ремонт", "Половина"]]],
-  lock: (o) => (o.building || o.ppa ? "Заверши строительство и поставки" : ""),
+  assets: (o) => -(o.finance || 0),
+  reserve: (o) => o.finance || 0,
+  lock: (o) =>
+    o.finance
+      ? "Заверши выплаты по проекту"
+      : o.building || o.ppa
+        ? "Заверши строительство и поставки"
+        : "",
   actions(b, o, add) {
+    add(
+      "project",
+      "Возместить 40% стройки в кредит",
+      0,
+      o.building && !o.finance && !o.financed,
+      () => {
+        o.finance = [0, 140000000, 232000000][o.building];
+        o.tranche = o.finance / 200;
+        o.financed = true;
+        businessChange(b, o.finance, "Проектный кредит", "loan");
+      },
+      "none",
+    );
     add("grid", "Выход в сеть", 65000000, !o.grid, () => (o.grid = 1), "asset");
     add(
       "permit",
@@ -852,6 +872,7 @@ industries.oil = {
         cost,
         !o.building && o.wind + o.thermal < 3 * b.level,
         () => {
+          o.financed = false;
           o.building = id === "wind" ? 1 : 2;
           o.until = state.day + time;
         },
@@ -898,6 +919,13 @@ industries.oil = {
       units *
       (420 + (o.thermal * 1600) / Math.max(1, o.wind + o.thermal)) *
       (1 - 0.08 * o.modern);
+    const interest = Math.ceil(((o.finance || 0) * 0.11) / YEAR_DAYS);
+    if (o.finance) {
+      const payment = o.building ? 0 : Math.min(o.finance, o.tranche);
+      o.finance -= payment;
+      f.principal -= payment;
+      f.cost += interest;
+    }
     f.fixed += o.grid * 140000 + cap * 185;
     if (o.ppa) o.ppa--;
     if (o.mode === 1) {
@@ -908,6 +936,9 @@ industries.oil = {
     if (o.thermal && !o.permit) f.incident = "Нет допуска для ТЭС";
     f.metrics = {
       Сеть: o.grid ? "Подключена" : "Нет",
+      "Проектный долг": money(o.finance || 0),
+      Проценты: money(interest),
+      Погашение: money(-f.principal),
       "Стройка до дня": o.building ? o.until : "—",
       "Ветер / ТЭС": o.wind + " / " + o.thermal,
       "Мощность, МВт·ч/д.": cap,

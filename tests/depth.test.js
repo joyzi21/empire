@@ -162,3 +162,16 @@ test("bank branches apportion customer inflows without new revenue", () => {
     ),
   );
 });
+test("project loan conserves net assets and principal is not expense", () => {
+  const r = setup("oil", 1e9);
+  assert.ok(
+    r(
+      "act('wind');const v=b.account+industryAssets(b);act('project')&&!act('project')&&b.account+industryAssets(b)===v",
+    ),
+  );
+  assert.ok(
+    r(
+      "for(let i=0;i<16;i++)day();b.last.principal===-700000&&b.last.profit===b.last.cashDelta+700000-b.last.depreciation",
+    ),
+  );
+});
