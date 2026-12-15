@@ -118,6 +118,10 @@ document.addEventListener("click", (e) => {
     );
   }
   const b = state.businesses.find((x) => x.id === detailId);
+  if (a === "deal")
+    return deal(b, arg)
+      ? finish("Расчёт выполнен")
+      : toast("Условия изменились", true);
   if (a === "op")
     return operate(b, arg)
       ? finish("Выполнено")

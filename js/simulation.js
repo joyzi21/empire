@@ -47,7 +47,7 @@ const cat = (id) => ALL_BUSINESSES.find((x) => x.id === id),
         (b.foodLots || [])
           .filter((x) => x.expires > state.day)
           .reduce((a, x) => a + x.qty * x.unit, 0) +
-        (b.level - 1) * cat(b.type).cost * 0.22,
+        (b.op ? 0 : (b.level - 1) * cat(b.type).cost * 0.22),
       0,
     ),
   netWorth = () =>
@@ -799,6 +799,7 @@ function startBusiness(id) {
 }
 function advance(batch = false) {
   if (!batch && $("#modal").open) return;
+  settleInterest();
   let total = 0;
   const j = JOBS.find((j) => j.id === state.job);
   if (j) {

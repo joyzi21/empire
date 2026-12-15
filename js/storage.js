@@ -170,6 +170,7 @@ function decodeSave(raw) {
       b.pvzStaff ??= Math.max(1, Math.min(4, b.staff || 2));
     }
   });
+  reconcileLoans(fresh.businesses);
   fresh.nextId = fresh.businesses.reduce(
     (id, b) => Math.max(id, b.id + 1),
     Number.isSafeInteger(fresh.nextId) ? fresh.nextId : 1,

@@ -250,7 +250,8 @@ function industryDay(original, actual = false) {
       (1 + 0.32 * (l - 1)) *
       (0.72 + 0.56 * roll(1))) /
     competition;
-  const efficiency = (1 + 0.1 * o.skill) * (1 - o.wear / 200);
+  const efficiency =
+    (1 + 0.1 * o.skill) * (1 - o.wear / 200) * (b.supplyDay === d ? 0.75 : 1);
   const staff = (i) => o.team[i] * efficiency;
   const f = {
     revenue: 0,
@@ -379,6 +380,7 @@ function industryDetail(b) {
     panel(
       line("Доступно для вывода", money(distributable(b))) +
         line("Долг холдингу", money(o.debt || 0)) +
+        line("Выдано холдингу", money(o.receivable || 0)) +
         '<div class="row">' +
         btn(b.closed ? "Возобновить" : "Пауза", "toggle", "secondary") +
         btn("Продать компанию", "sell", "danger") +
@@ -386,6 +388,7 @@ function industryDetail(b) {
         esc(opLock(b)) +
         "</p>",
     ) +
+    projectPanel(b) +
     section("Прогноз на сегодня") +
     panel(metrics(f) + (f.incident ? "<p>" + esc(f.incident) + "</p>" : "")) +
     (m.extra?.(b, o) || "") +

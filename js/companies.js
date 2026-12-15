@@ -44,7 +44,7 @@ function companyAssets(b) {
   const c = cat(b.type);
   return Math.round(
     industryAssets(b) +
-      c.cost * (0.75 + 0.22 * (b.level - 1)) +
+      c.cost * (0.75 + (b.op ? 0 : 0.22 * (b.level - 1))) +
       (b.stockValue || 0) +
       (b.foodLots || [])
         .filter((x) => x.expires > state.day)
@@ -52,7 +52,7 @@ function companyAssets(b) {
   );
 }
 function companyEarnings(b) {
-  if (b.op && b.age < 10)
+  if (b.op && (b.financeHistory || []).length < 10)
     return { profit: 0, basis: "До 10 дней · по активам" };
   const rows = (b.financeHistory || b.results || []).filter(
     (r) =>
@@ -160,6 +160,25 @@ function companyOffer(type, index) {
     b.stockValue = b.rental.qty * RENT.unit;
   }
   if (type === "platform") b.servicePrice = 250;
+  // Existing firms come with productive equipment, priced only once.
+  if (b.op)
+    Object.assign(
+      b.op,
+      {
+        pickup: { points: 1 },
+        detail: { kits: 30 },
+        fashion: { sample: 1 },
+        lounge: { venues: 1, checks: 1, tobacco: 60, bar: 60, food: 60 },
+        factory: { pattern: 1, fabric: 500 },
+        club: { sites: 1 },
+        logistics: { fleet: 1 },
+        it: { releaseNo: 1, clients: 40, fit: 45 },
+        platform: { code: 1, merchants: 80, customers: 9500 },
+        orbit: { license: 1, platform: 1, customers: 500 },
+        oil: { grid: 1, wind: 1 },
+        label: { catalog: [{ streams: 240000, artist: -1 }] },
+      }[type] || {},
+    );
   const earnings = companyEarnings(b),
     assets = companyAssets(b),
     value = companyValue(b, earnings),
