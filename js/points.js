@@ -69,7 +69,6 @@ function pointDay({ b, o, f, d, demand, roll }) {
   const list = points(o).filter((x) => !x.closed && x.opened <= d);
   const counts = new Map();
   for (const x of list) counts.set(x.zone, (counts.get(x.zone) || 0) + 1);
-  f.fixed = 120 + 3000 * o.regional;
   f.locations = [];
   for (const x of list) {
     const [, population, flow, , , ticket, competition, growth] =
@@ -159,12 +158,13 @@ function allocateSites(b, f) {
   if (!f.locations?.length) return;
   const sites = b.op.locations,
     charges = f.profit - sumBy(f.locations, (r) => r[2]);
+  const byId=new Map(sites.map(x=>[x.id,x]));
   const count = f.locations.filter(
-    (r) => !sites.find((x) => x.id === r[0]).closed,
+    (r) => !byId.get(r[0]).closed,
   ).length;
   let i = 0;
   for (const r of f.locations) {
-    const site = sites.find((x) => x.id === r[0]);
+    const site = byId.get(r[0]);
     if (count && site.closed) {
       site.profit += r[2];
       continue;
@@ -187,7 +187,7 @@ function networkReport(b) {
     if (!selected) return r;
     const item = r.locations?.find((x) => x[0] === selected);
     return {
-      day: r.day,
+      day: r.day,from:r.from,
       revenue: item?.[1] || 0,
       profit: item?.[2] || 0,
       direct: item ? item[6] : r.locations ? 0 : undefined,

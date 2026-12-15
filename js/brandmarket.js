@@ -57,7 +57,7 @@ function regionalDay(b, f, market) {
       q = profiles[i];
     const spend = Math.min(
       a.budget,
-      Math.max(0, distributable(b) - f.fixed - f.cost),
+      Math.max(0, distributable(b) + Math.min(0,f.principal||0) - f.fixed - f.cost),
     );
     a.awareness =
       i === 0
@@ -73,6 +73,7 @@ function regionalDay(b, f, market) {
     );
     a.lastSold = 0;
     a.expense += spend + p[2];
+    f.promotion=(f.promotion||0)+spend;
     f.fixed += spend;
     rows.push({ a, quota, i });
   }

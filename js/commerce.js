@@ -8,7 +8,7 @@ function vendorPrice(b, p) {
   const o = b.op;
   return o
     ? Math.round(
-        supplyPrice(p, SUPPLIERS[o.source]) *
+        supplyPrice(p, SUPPLIERS[o.source]) * economy().supply *
           (1 - o.discount * 0.03) *
           (1 + o.brand * 0.1),
       )

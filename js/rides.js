@@ -202,10 +202,12 @@ function rideDay({ b, o, f, season, roll, demand, d }) {
   let capacity = 150 + 250 * o.software,
     active = 0,
     minutes = 0;
-  const interest = Math.ceil((o.finance * 0.18) / 100),
+  const interest = Math.ceil((o.finance * economy().rate) / YEAR_DAYS),
     payment = Math.min(o.finance, Math.ceil(o.finance * 0.025) + 500);
   o.finance -= payment;
   f.principal = -payment;
+  f.financing = -payment;
+  f.interest=interest;
   f.cost += interest;
   f.fixed += 3000 * o.directors + o.software * 460;
   for (const a of o.locations) {
@@ -447,7 +449,7 @@ function rideDesk(b) {
                     field("count" + i, "Количество", 3, 1) +
                     '<label><input type="checkbox" id="credit' +
                     i +
-                    '"> В кредит 70% под 18% годовых. Погашение 2,5% остатка + 500 ₽/д.</label>' +
+                    '"> В кредит 70% под плавающую ставку ' + pct(economy().rate) + ' годовых. Погашение 2,5% остатка + 500 ₽/д.</label>' +
                     doBtn("Купить парк", "buy-" + i) +
                     doBtn(
                       "Расширить район · " +

@@ -92,7 +92,7 @@ function opLock(b) {
 }
 function distributable(b) {
   const o = b.op;
-  if (!o) return b.account;
+  if (!o) return Math.max(0,b.account-agencyAdvances(b));
   return Math.max(
     0,
     Math.min(
@@ -269,7 +269,7 @@ function industryDay(original, actual = false) {
       ).length;
   const demand =
     ((b.parentId ? territories[b.region][1] : 1) *
-      season *
+      season * economy(d).demand *
       (0.65 + b.reputation / 100) *
       (o.boost ? 1.25 : 1) *
       (1 + 0.32 * (l - 1)) *
@@ -300,6 +300,7 @@ function industryDay(original, actual = false) {
       o.wear = 0;
       f.fixed += Math.round(cat(b.type).cost * 0.004);
     }
+    if(b.type==="pickup") f.fixed=120+3000*(o.regional||0);
     delegate(b,f,d);
     m.day({ b, o, f, d, l, roll, demand, staff, season, efficiency, actual });
     o.wear = Math.min(100, o.wear + 1);
@@ -592,4 +593,11 @@ function convertLegacy(id) {
   } catch {
     return false;
   }
+}
+
+// Clock and seed fully determine a save's economic cycle. One game year = 100 days.
+function economy(day=state.day) {
+ const t=(day-1)/YEAR_DAYS, cycle=Math.sin((t+(state.seed||0)%25/100)*Math.PI*0.52);
+ return {phase:cycle>0.42?"Рост":cycle<-.42?"Спад":"Стабильный спрос",
+ demand:1+cycle*.095, supply:1+.08*(1-Math.exp(-t/8))+.035*cycle, rate:.18+.025*cycle};
 }

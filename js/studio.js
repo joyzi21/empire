@@ -129,7 +129,7 @@ function brandCampaignDay(b, f) {
   for (const [i, s] of h.social.entries()) {
     const c = s.campaign;
     if (!c || !c.remaining) continue;
-    if (distributable(b) - f.fixed - f.cost < c.budget) {
+    if (distributable(b) + Math.min(0,f.principal||0) - f.fixed - f.cost < c.budget) {
       c.paused = true;
       continue;
     }
@@ -137,6 +137,7 @@ function brandCampaignDay(b, f) {
     const growth = reachLimit(b,Math.floor(brandPaidGrowth(b,i,c.budget,c.goal)*[1,.9,.45,1.15,.72,.93][c.goal]));
     s.paid=(s.paid||0)+growth;
     c.ran=state.day;c.clicks=Math.round(growth*[.45,.9,1.6,.25,1.5,.8][c.goal]);c.reach=(c.reach||0)+growth*(18+5*i);
+    f.promotion=(f.promotion||0)+c.budget;
     f.fixed += c.budget;
     s.followers += growth;
     o.audience += growth;

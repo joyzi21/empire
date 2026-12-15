@@ -31,7 +31,10 @@ function checkRegisters(b, list) {
           r.slice(4).every(Number.isSafeInteger),
       ),
     );
+  if(b.cashDay!=null) ok(nat(b.cashDay.day)&&["flow","capex","internal","owner"].every(k=>Number.isSafeInteger(b.cashDay[k])));
   for (const r of b.financeHistory || []) {
+    if(r.from!=null)ok(nat(r.from)&&r.day-r.from===99);
+    for(const k of ["payroll","promotion","flow","capex","internal","owner","operating"]) if(r[k]!=null)ok(Number.isSafeInteger(r[k]));
     if (r.direct != null) ok(Number.isSafeInteger(r.direct));
     if (r.locations)
       ok(

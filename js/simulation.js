@@ -37,12 +37,13 @@ const cat = (id) => ALL_BUSINESSES.find((x) => x.id === id),
       (n, id) => n + (ASSETS.find((a) => a.id === id)?.price || 0) * 0.8,
       0,
     ),
+  agencyAdvances = b=>b.type==="ads"?sumBy(b.agency?.contracts||[],x=>x.advance||0):0,
   businessWorth = () =>
     state.businesses.reduce(
       (n, b) =>
         n +
         (b.account || 0) +
-        industryAssets(b) +
+        industryAssets(b) - agencyAdvances(b) +
         (b.entryCost ?? cat(b.type).cost) * 0.75 +
         (b.stockValue ?? (b.stock || 0) * (b.stockCost || 0)) +
         (b.foodLots || [])
@@ -986,9 +987,10 @@ function advance(batch = false) {
   }
   for (const b of state.businesses) {
     const rows = financeHistory(b);
-    if (!rows.some((r) => r.day === state.day)) {
+    if (rows.at(-1)?.day !== state.day) {
       const r = b.results?.find((r) => r.day === state.day);
       rows.push(postReport(b, r));
+      rollupHistory(rows);
     }
   }
   advanceMentorship();
@@ -1020,4 +1022,27 @@ function advance(batch = false) {
     toast("День " + state.day + " · результат " + signed(total));
   }
   return total;
+}
+function takeJob(id) {
+  const job = JOBS.find((x) => x.id === id);
+  if (!job || state.experience < job.req) return false;
+  state.job = state.job === id ? null : id;
+  return true;
+}
+function ownerMove(b, delta) {
+  if (
+    !state.businesses.includes(b) ||
+    !Number.isSafeInteger(delta) ||
+    !delta ||
+    saveProblem ||
+    !saveOK ||
+    delta > state.cash ||
+    (delta<0 && -delta > distributable(b)) || !Number.isSafeInteger(b.account+delta) || !Number.isSafeInteger(state.cash-delta)
+  )
+    return false;
+  state.cash -= delta;
+  b.account += delta;
+  recordCash(b, delta, "Перевод владельца", "equity");
+  log(b.name + ": " + (delta > 0 ? "Пополнение" : "Вывод средств"), 0);
+  return true;
 }

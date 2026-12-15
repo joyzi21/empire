@@ -134,7 +134,7 @@ document.addEventListener("click", (e) => {
       return toast("Проверь имя, тираж, срок пошива, материал и образцы", true);
     return confirmAction(
       "Запуск · " + v.collection,
-      productionSummary(b,v,price),
+      productionSummary(b, v, price),
       () => {
         const msg = reportAction(b, "plan", v);
         if (msg) finish(msg);
@@ -203,13 +203,8 @@ document.addEventListener("click", (e) => {
   }
   if (b && ["bizfund", "bizwithdraw"].includes(a)) {
     const n = amount("#bizAmount");
-    if (!n || n > (a === "bizfund" ? state.cash : distributable(b)))
+    if (!ownerMove(b, a === "bizfund" ? n : -n))
       return toast("Проверь сумму и доступный баланс", true);
-    const delta = a === "bizfund" ? n : -n;
-    state.cash -= delta;
-    b.account += delta;
-    recordCash(b, delta, "Перевод владельца", "equity");
-    log(b.name + ": " + (delta > 0 ? "Пополнение" : "Вывод средств"), 0);
     return finish("Перевод выполнен");
   }
   if (a === "go") return go(arg);
@@ -227,9 +222,7 @@ document.addEventListener("click", (e) => {
     );
   }
   if (a === "job") {
-    const j = JOBS.find((x) => x.id === arg);
-    if (!j || state.experience < j.req) return;
-    state.job = state.job === arg ? null : arg;
+    if (!takeJob(arg)) return;
     return finish(state.job ? "Ты устроился на работу" : "Ты уволился");
   }
   if (
@@ -330,7 +323,7 @@ document.addEventListener("click", (e) => {
     );
   if (a === "export") {
     downloadSave(
-      JSON.stringify({ ...state, saveMode: DEV ? "dev" : "play" }, null, 2),
+      JSON.stringify({ ...state, saveMode: DEV ? "dev" : "play" }),
       DEV ? "empire-dev-save.json" : "empire-save.json",
     );
     return toast("Файл сохранения создан");
@@ -440,3 +433,30 @@ if (window.Telegram?.WebApp) {
   window.Telegram.WebApp.ready();
   window.Telegram.WebApp.expand();
 }
+
+function inspectPlot(plot, index) {
+  const points = plot.querySelectorAll("circle"),
+    point = points[index];
+  if (!point) return;
+  for (const circle of points)
+    circle.setAttribute("r", circle === point ? "5" : "2.6");
+  plot.querySelector("output").textContent = point.textContent;
+  plot.querySelector("input").value = index;
+}
+document.addEventListener("input", (e) => {
+  if (e.target.matches(".plot-cursor input"))
+    inspectPlot(e.target.closest("figure"), e.target.valueAsNumber);
+});
+document.addEventListener("click", (e) => {
+  const svg = e.target.closest(".book-plot svg");
+  if (!svg) return;
+  const rect = svg.getBoundingClientRect(),
+    fraction = (e.clientX - rect.left) / rect.width;
+  inspectPlot(
+    svg.closest("figure"),
+    Math.round(
+      clamp((fraction * 300 - 6) / 288, 0, 1) *
+        (svg.querySelectorAll("circle").length - 1),
+    ),
+  );
+});

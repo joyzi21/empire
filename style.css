@@ -1482,3 +1482,7 @@ dialog .row {
 .desk summary {min-height:44px;display:flex;align-items:center;color:#e4bd79;cursor:pointer}
 .desk summary::before{content:"＋";margin-right:8px}
 .desk details[open]>summary::before{content:"−"}
+
+.plot-cursor { display:grid; gap:0; color:var(--gold); font-variant-numeric:tabular-nums; }
+.plot-cursor input[type="range"] { padding:0; accent-color:#dbc084; width:100%; min-height:40px; }
+.book-plot svg { cursor:crosshair; touch-action:pan-y; }

@@ -7,6 +7,6 @@
   "scripts": {
     "dev": "node server.js",
     "test": "node --test tests/*.test.js && playwright test",
-    "simulate": "node scripts/simulate.js"
+    "simulate": "node scripts/simulate.js && node scripts/progression.js"
   }
 }

@@ -924,6 +924,8 @@ industries.oil = {
       const payment = o.building ? 0 : Math.min(o.finance, o.tranche);
       o.finance -= payment;
       f.principal -= payment;
+      f.financing=-payment;
+      f.interest=interest;
       f.cost += interest;
     }
     f.fixed += o.grid * 140000 + cap * 185;

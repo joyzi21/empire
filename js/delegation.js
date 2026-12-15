@@ -164,6 +164,7 @@ function delegate(b, f, d) {
     else if (kind === "stock") f.principal -= amount;
     else if (kind === "asset") {
       f.principal -= amount;
+      f.capex=(f.capex||0)+amount;
       o.book += amount;
       b.invested = (b.invested || 0) + amount;
     }

@@ -219,6 +219,7 @@ function sellDay({ b, o, f, d, staff, demand, roll }) {
   }
   if (!lines.length) lines.push([-1, "", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   distribute(lines, 11, storage);
+  f.promotion=sumBy(ads,x=>x);
   f.sales = lines;
   b.stockValue = sumBy(b.items, (x) => x.value);
   o.reviews = clamp(
@@ -267,7 +268,7 @@ function sellerReport(b) {
     if (!channel && !category && !product) return r;
     const part = (r.sales || []).filter(matches);
     return {
-      day: r.day,
+      day: r.day,from:r.from,
       revenue: sumBy(part, (x) => x[6]),
       direct: sumBy(part, (x) => x[7] + x[8] + x[9]),
       profit: sumBy(part, (x) => x[12]),
@@ -303,7 +304,7 @@ function sellerReport(b) {
       ) +
       doBtn("Применить фильтры", "filter") +
       (product
-        ? sellerSupply(b, PRODUCTS[product - 1], channel, rows.length, total(3))
+        ? sellerSupply(b, PRODUCTS[product - 1], channel, sumBy(rows,r=>1+r.day-(r.from??r.day)), total(3))
         : "") +
       line(
         "Продано за всё время учёта",
