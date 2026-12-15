@@ -93,3 +93,50 @@ test("funding cannot be sold, fabricated or credited twice", () => {
     /register/,
   );
 });
+test("retail moves only ready inventory and reconciles shop, online and export channels", () => {
+  const r = brand();
+  assert.ok(
+    r(
+      "b.level=5;cmd('retail',{retailName:'Первый',retailKind:0})&&cmd('market-1')&&cmd('region-1',{local1:5000})&&plan({mode:6,qty0:40,launch:6})",
+    ),
+  );
+  assert.ok(r("const v={goods0:0,units0:10};!cmd('moveStock-0',v)"));
+  r("day();day();day()");
+  assert.ok(
+    r(
+      "cmd('moveStock-0',v)&&freeStock(h.drops[0].lines[0])===30&&cmd('moveStock-0',{...v,units0:2,back0:true})",
+    ),
+  );
+  assert.ok(
+    r(
+      "day();day();day();const x=h.retail[0];x.sold>0&&x.last.profit===x.last.revenue-x.last.cost&&x.revenue+sumBy(Object.values(h.regions),a=>a.revenue)===b.last.revenue",
+    ),
+  );
+  assert.ok(r("decodeSave(JSON.stringify(state))"));
+});
+test("paid conversions are bounded by purchases, schedule consumes one slot per channel", () => {
+  const r = brand();
+  assert.ok(
+    r(
+      "cmd('content',{postDay:2,postChannel:0,format:7})&&!cmd('content',{postDay:2,postChannel:0,format:7})&&cmd('campaign',{paidChannel:0,paidBudget:12000,paidDays:10,paidGoal:4})&&plan({mode:2})",
+    ),
+  );
+  assert.ok(
+    r(
+      "day();day();day();const c=h.social[0].campaign;!h.content.length&&c.customers<=h.drops[0].newBuyers&&c.revenue<=b.last.revenue&&h.social[0].organic>0&&decodeSave(JSON.stringify(state))",
+    ),
+  );
+});
+test("competition, saturation, designer capacity and channel gate", () => {
+  const r = brand();
+  assert.ok(
+    r(
+      "const reach=brandMarketCapacity(b);state.businesses.push(makeBusiness('fashion',2,1e6));brandMarketCapacity(b).competition>reach.competition&&reachLimit(b,1e9)===reach.reachable-o.audience",
+    ),
+  );
+  assert.ok(
+    r(
+      "const model={pname:'Карго',kind:7,concept:1,fabric:0};cmd('design',model)&&!cmd('design',model)&&!plan({channelBrand:5})",
+    ),
+  );
+});

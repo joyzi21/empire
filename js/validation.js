@@ -134,9 +134,14 @@ function checkRegisters(b, list) {
   if (o.house) {
     const h = o.house;
     checkProduction(h,ok,nat);
-    if(h.smm!=null)ok(typeof h.smm.enabled==="boolean"&&[0,1,2].includes(h.smm.tier)&&[0,1,2].includes(h.smm.focus)&&[h.smm.spent,h.smm.gained,h.smm.posts].every(nat));
+    if(h.content)ok(rows(h.content,t=>nat(t.day)&&media[t.channel]&&campaigns[t.format]));
+    if(h.regions)ok(rows(Object.entries(h.regions),([i,a])=>brandMarkets[i]&&Number.isFinite(a.awareness)&&[a.sold,a.revenue,a.expense,a.budget].every(nat)));
+    if(h.campaigns)ok(rows(h.campaigns,c=>campaignGoals[c.goal]&&nat(c.spent)&&nat(c.gained))&&h.campaigns.length<=30);
+    for(const d of h.drops)for(const l of d.lines)if(l.bins)ok(Array.isArray(l.bins)&&l.bins.every((n,i)=>n===null||nat(n)&&h.retail?.[i])&&floorStock(l)+l.sold+(l.reserved||0)<=made(l));
+
+    if(h.smm!=null)ok(typeof h.smm.enabled==="boolean"&&[0,1,2,3,4].includes(h.smm.tier)&&[0,1,2].includes(h.smm.focus)&&[h.smm.spent,h.smm.gained,h.smm.posts].every(nat));
     if(h.ambassadors!=null)ok(rows(h.ambassadors,x=>brandAmbassadors[x.kind]&&[0,1,2].includes(x.channel)&&[x.remaining,x.spent,x.gained].every(nat)&&x.remaining<=brandAmbassadors[x.kind][3]));
-    if(h.markets!=null)ok(Array.isArray(h.markets)&&h.markets.every(i=>[1,2,3].includes(i))&&new Set(h.markets).size===h.markets.length);
+    if(h.markets!=null)ok(Array.isArray(h.markets)&&h.markets.every(i=>[1,2,3,4,5].includes(i))&&new Set(h.markets).size===h.markets.length);
     if(h.retail!=null)ok(rows(h.retail,r=>brandStoreTypes[r.kind]&&typeof r.name==="string"&&typeof r.open==="boolean"&&[r.sold,r.revenue,r.expense].every(nat))&&h.retail.length<=100);
     if(h.creativeDirector!=null)ok(typeof h.creativeDirector==="boolean");
     if(h.commercialDirector!=null)ok(typeof h.commercialDirector==="boolean");
@@ -150,7 +155,7 @@ function checkRegisters(b, list) {
             (x.campaign == null ||
               (x.campaign.budget >= 1000 && x.campaign.budget <= 1000000 &&
                [x.campaign.budget, x.campaign.remaining, x.campaign.spent, x.campaign.gained].every(nat) &&
-               x.campaign.remaining <= 100 && [0, 1].includes(x.campaign.goal))),
+               x.campaign.remaining <= 100 && campaignGoals[x.campaign.goal])),
         ) &&
         h.social.length === 3,
     );
