@@ -106,3 +106,16 @@ test("club program locked until scheduled show", () => {
   assert.ok(r("day();day();o.booked&&!b.last.revenue"));
   assert.ok(r("day();!o.booked&&o.shows[0].n>0"));
 });
+test("label retains masters after artist departure", () => {
+  const r = setup("label");
+  assert.ok(
+    r(
+      "act('scout')&&act('sign')&&act('coach2')&&!act('coach2')&&act('record2')",
+    ),
+  );
+  assert.ok(
+    r(
+      "for(let i=0;i<41;i++)day();!o.artists.length&&o.departed.length===1&&b.last.revenue>0",
+    ),
+  );
+});

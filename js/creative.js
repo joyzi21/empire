@@ -721,6 +721,35 @@ industries.label = {
       },
     );
     for (const a of o.artists) {
+      add(
+        "coach" + a.id,
+        "Репетиции · до +4 к популярности",
+        30000,
+        !a.release &&
+          !a.tour &&
+          a.pop < a.potential &&
+          a.practice !== state.day &&
+          o.team[0],
+        () => {
+          a.pop = Math.min(a.potential, a.pop + 4);
+          a.net -= 30000;
+          a.practice = state.day;
+        },
+        "expense",
+        talents[a.id],
+      );
+      add(
+        "extend" + a.id,
+        "Продлить на 40 дней",
+        160000,
+        a.until - state.day <= 7,
+        () => {
+          a.until += 40;
+          a.net -= 160000;
+        },
+        "expense",
+        talents[a.id],
+      );
       const cost =
         [115000, 250000, 480000][o.format] + [20000, 110000, 65000][o.campaign];
       const length = 2 + o.format * 2 + o.delay * 5;
@@ -728,7 +757,10 @@ industries.label = {
         "record" + a.id,
         "Запись · день " + (state.day + length),
         cost,
-        !a.release && a.until > state.day + length && o.team.every(Boolean),
+        !a.release &&
+          !a.tour &&
+          a.until > state.day + length &&
+          o.team.every(Boolean),
         () => {
           a.release = state.day + length;
           a.power = (1 + o.format * 0.65) * (1 + 0.3 * o.campaign);
@@ -808,6 +840,11 @@ industries.label = {
     o.catalog = o.catalog.filter((x) => x.streams > 0 || x.license);
     f.revenue += licensing;
     f.metrics["Лицензии"] = money(licensing);
+    for (const a of o.artists.filter((a) => a.until <= d)) {
+      (o.departed ??= []).unshift({ id: a.id, day: d, net: a.net });
+      f.incident =
+        "Истёк контракт · " + talents[a.id] + ". Записи остались в каталоге.";
+    }
     o.artists = o.artists.filter((a) => a.until > d);
     f.volume = streams;
     f.revenue += shows;
