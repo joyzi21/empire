@@ -79,7 +79,7 @@ industries.it = {
       o.releaseNo && !o.dilution && o.clients >= 15,
       () => {
         o.dilution = 20;
-        businessChange(b, 900000, "Раунд инвестиций");
+        businessChange(b, 900000, "Раунд инвестиций", "investment");
       },
       "none",
     );

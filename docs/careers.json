@@ -26,7 +26,7 @@
         "capacity": 50,
         "orders": 0,
         "closed": [],
-        "saveChars": 56123
+        "saveChars": 56963
       },
       {
         "day": 500,
@@ -41,7 +41,7 @@
         "capacity": 50,
         "orders": 0,
         "closed": [],
-        "saveChars": 95490
+        "saveChars": 97772
       },
       {
         "day": 1000,
@@ -56,7 +56,7 @@
         "capacity": 50,
         "orders": 0,
         "closed": [],
-        "saveChars": 96656
+        "saveChars": 99008
       },
       {
         "day": 1500,
@@ -71,7 +71,7 @@
         "capacity": 50,
         "orders": 0,
         "closed": [],
-        "saveChars": 98564
+        "saveChars": 100986
       }
     ]
   },
@@ -118,7 +118,7 @@
         },
         "orders": 0,
         "closed": [],
-        "saveChars": 31615
+        "saveChars": 32021
       },
       {
         "day": 500,
@@ -142,7 +142,7 @@
         },
         "orders": 0,
         "closed": [],
-        "saveChars": 186796
+        "saveChars": 188644
       },
       {
         "day": 920,
@@ -166,7 +166,7 @@
         },
         "orders": 0,
         "closed": [],
-        "saveChars": 273408
+        "saveChars": 275592
       },
       {
         "day": 1000,
@@ -190,7 +190,7 @@
         },
         "orders": 0,
         "closed": [],
-        "saveChars": 284900
+        "saveChars": 286818
       },
       {
         "day": 1500,
@@ -214,7 +214,7 @@
         },
         "orders": 0,
         "closed": [],
-        "saveChars": 378532
+        "saveChars": 380520
       }
     ]
   },
@@ -256,7 +256,7 @@
         },
         "orders": 0,
         "closed": [],
-        "saveChars": 31604
+        "saveChars": 32010
       },
       {
         "day": 500,
@@ -280,7 +280,7 @@
         },
         "orders": 0,
         "closed": [],
-        "saveChars": 141795
+        "saveChars": 143643
       },
       {
         "day": 1000,
@@ -304,7 +304,7 @@
         },
         "orders": 0,
         "closed": [],
-        "saveChars": 221022
+        "saveChars": 222940
       },
       {
         "day": 1500,
@@ -328,7 +328,7 @@
         },
         "orders": 0,
         "closed": [],
-        "saveChars": 302039
+        "saveChars": 304027
       }
     ]
   },
@@ -369,7 +369,7 @@
         "closed": [
           "fashion"
         ],
-        "saveChars": 24598
+        "saveChars": 25004
       },
       {
         "day": 500,
@@ -395,7 +395,7 @@
         "closed": [
           "fashion"
         ],
-        "saveChars": 47860
+        "saveChars": 49708
       },
       {
         "day": 1000,
@@ -421,7 +421,7 @@
         "closed": [
           "fashion"
         ],
-        "saveChars": 48523
+        "saveChars": 50441
       },
       {
         "day": 1500,
@@ -447,7 +447,7 @@
         "closed": [
           "fashion"
         ],
-        "saveChars": 49642
+        "saveChars": 51630
       }
     ]
   },
@@ -480,7 +480,7 @@
         "capacity": 50,
         "orders": 0,
         "closed": [],
-        "saveChars": 47364
+        "saveChars": 48036
       },
       {
         "day": 500,
@@ -495,7 +495,7 @@
         "capacity": 151050,
         "orders": 0,
         "closed": [],
-        "saveChars": 334854
+        "saveChars": 336968
       },
       {
         "day": 1000,
@@ -510,7 +510,7 @@
         "capacity": 151050,
         "orders": 0,
         "closed": [],
-        "saveChars": 343420
+        "saveChars": 345604
       },
       {
         "day": 1500,
@@ -525,7 +525,7 @@
         "capacity": 151050,
         "orders": 0,
         "closed": [],
-        "saveChars": 350814
+        "saveChars": 353068
       }
     ]
   },
@@ -571,7 +571,7 @@
         "profitableSites": 5,
         "orders": 0,
         "closed": [],
-        "saveChars": 114571
+        "saveChars": 117161
       },
       {
         "day": 1000,
@@ -587,7 +587,7 @@
         "profitableSites": 5,
         "orders": 0,
         "closed": [],
-        "saveChars": 116691
+        "saveChars": 119351
       },
       {
         "day": 1500,
@@ -603,7 +603,7 @@
         "profitableSites": 5,
         "orders": 0,
         "closed": [],
-        "saveChars": 118731
+        "saveChars": 121461
       }
     ]
   },
@@ -652,7 +652,7 @@
         "rides": 49291,
         "orders": 0,
         "closed": [],
-        "saveChars": 122496
+        "saveChars": 125157
       },
       {
         "day": 1000,
@@ -669,7 +669,7 @@
         "rides": 134972,
         "orders": 0,
         "closed": [],
-        "saveChars": 123706
+        "saveChars": 126437
       },
       {
         "day": 1500,
@@ -686,7 +686,7 @@
         "rides": 220495,
         "orders": 0,
         "closed": [],
-        "saveChars": 125641
+        "saveChars": 128442
       }
     ]
   },
@@ -723,7 +723,7 @@
         "capacity": 50,
         "orders": 0,
         "closed": [],
-        "saveChars": 47364
+        "saveChars": 48036
       },
       {
         "day": 500,
@@ -743,7 +743,7 @@
         "capacity": 151050,
         "orders": 1,
         "closed": [],
-        "saveChars": 612720
+        "saveChars": 622325
       },
       {
         "day": 1000,
@@ -763,7 +763,7 @@
         "capacity": 151050,
         "orders": 9,
         "closed": [],
-        "saveChars": 649319
+        "saveChars": 659204
       },
       {
         "day": 1500,
@@ -783,7 +783,7 @@
         "capacity": 151050,
         "orders": 26,
         "closed": [],
-        "saveChars": 685831
+        "saveChars": 695996
       }
     ]
   },
@@ -832,7 +832,7 @@
         "closed": [
           "fashion"
         ],
-        "saveChars": 22169
+        "saveChars": 22575
       },
       {
         "day": 500,
@@ -859,7 +859,7 @@
         "rides": 26610,
         "orders": 0,
         "closed": [],
-        "saveChars": 190890
+        "saveChars": 194478
       },
       {
         "day": 1000,
@@ -888,7 +888,7 @@
         "closed": [
           "fashion"
         ],
-        "saveChars": 178008
+        "saveChars": 181733
       },
       {
         "day": 1500,
@@ -917,7 +917,7 @@
         "closed": [
           "fashion"
         ],
-        "saveChars": 181156
+        "saveChars": 185021
       }
     ]
   },
@@ -969,7 +969,7 @@
         },
         "orders": 0,
         "closed": [],
-        "saveChars": 31615
+        "saveChars": 32021
       },
       {
         "day": 500,
@@ -993,7 +993,7 @@
         },
         "orders": 0,
         "closed": [],
-        "saveChars": 157223
+        "saveChars": 159071
       },
       {
         "day": 1000,
@@ -1017,7 +1017,7 @@
         },
         "orders": 0,
         "closed": [],
-        "saveChars": 213681
+        "saveChars": 215599
       },
       {
         "day": 1275,
@@ -1047,7 +1047,7 @@
         "capacity": 1050,
         "orders": 0,
         "closed": [],
-        "saveChars": 608330
+        "saveChars": 619797
       },
       {
         "day": 1500,
@@ -1077,7 +1077,7 @@
         "capacity": 1050,
         "orders": 5,
         "closed": [],
-        "saveChars": 589110
+        "saveChars": 596923
       },
       {
         "day": 2500,
@@ -1107,7 +1107,7 @@
         "capacity": 151050,
         "orders": 27,
         "closed": [],
-        "saveChars": 312188
+        "saveChars": 311442
       },
       {
         "day": 5000,
@@ -1137,7 +1137,7 @@
         "capacity": 151050,
         "orders": 89,
         "closed": [],
-        "saveChars": 418457
+        "saveChars": 419442
       }
     ]
   }

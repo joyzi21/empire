@@ -86,6 +86,11 @@ function rideAction(b, id, v) {
       return false;
     b.invested = (b.invested || 0) + n * m[1];
     o.finance += debt;
+    if (debt) {
+      // Account paid only the deposit. Gross asset cost and credit offset each other.
+      b.cashDay.capex += debt;
+      b.cashDay.financing = (b.cashDay.financing || 0) + debt;
+    }
     for (let j = 0; j < n; j++)
       o.fleet.push({
         id: ++o.serial,
@@ -207,7 +212,7 @@ function rideDay({ b, o, f, season, roll, demand, d }) {
   o.finance -= payment;
   f.principal = -payment;
   f.financing = -payment;
-  f.interest=interest;
+  f.interest = interest;
   f.cost += interest;
   f.fixed += 3000 * o.directors + o.software * 460;
   for (const a of o.locations) {
@@ -449,7 +454,9 @@ function rideDesk(b) {
                     field("count" + i, "Количество", 3, 1) +
                     '<label><input type="checkbox" id="credit' +
                     i +
-                    '"> В кредит 70% под плавающую ставку ' + pct(economy().rate) + ' годовых. Погашение 2,5% остатка + 500 ₽/д.</label>' +
+                    '"> В кредит 70% под плавающую ставку ' +
+                    pct(economy().rate) +
+                    " годовых. Погашение 2,5% остатка + 500 ₽/д.</label>" +
                     doBtn("Купить парк", "buy-" + i) +
                     doBtn(
                       "Расширить район · " +

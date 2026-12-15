@@ -91,6 +91,8 @@ function recordCash(b, amount, reason, kind) {
     b.cashDay = { day: state.day, flow: 0, capex: 0, internal: 0, owner: 0 };
   const day = b.cashDay;
   if (["asset", "fleet"].includes(kind)) day.capex -= amount;
+  else if (kind === "loan" || kind === "investment")
+    day.financing = (day.financing || 0) + amount;
   else if (kind === "internal") day.internal += amount;
   else if (kind === "equity") day.owner += amount;
   else day.flow += amount;
@@ -141,6 +143,7 @@ function rollupHistory(rows) {
     "capex",
     "internal",
     "owner",
+    "financing",
     "operating",
   ])
     if (part.every((r) => Number.isSafeInteger(r[k])))
@@ -187,6 +190,9 @@ function reportExtras(b, rows, period) {
         line("Капитальные затраты", money(total("capex"))) +
         line("Внутренние переводы", signed(total("internal"))) +
         line("Переводы владельца", signed(total("owner"))) +
+        (rows.every((r) => r.financing != null)
+          ? line("Кредиты и инвестиционные раунды", signed(total("financing")))
+          : "") +
         ["payroll", "promotion", "operating"]
           .map((k, i) =>
             rows.every((r) => r[k] != null)
@@ -218,6 +224,7 @@ function postReport(b, r) {
       row.capex = t.capex + (r.capex || 0);
       row.internal = t.internal;
       row.owner = t.owner;
+      row.financing = (t.financing || 0) + (r.financing || 0);
     }
     if (r.payroll != null || r.wages != null)
       row.payroll = Math.round(r.payroll ?? r.wages);
@@ -372,7 +379,7 @@ function analyticsPanel(b) {
       ? line("Прибыль к вложениям за всё время", pct(b.total / b.invested))
       : "") +
     note(
-      "¹ Деньги и учтённые товарные запасы за вычетом обязательств. Оценка приближённая. Операционный поток исключает вложения, переводы и финансирование парка.",
+      "¹ Деньги и учтённые товарные запасы за вычетом обязательств. Оценка приближённая. Операционный поток исключает капитальные затраты, переводы, внешние займы компании и инвестиционные раунды.",
     ) +
     note(
       "Прибыль учитывает расходы и износ. Закупки, ввод капитала, займы и переводы меняют остаток на счёте. Баланс показан по всей компании.",

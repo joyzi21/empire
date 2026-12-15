@@ -111,3 +111,24 @@ test("account director respects a reserve and renews a viable client", () => {
     assert.ok(r("b.last.revenue===1e6&&decodeSave(JSON.stringify(state))"));
   }
 });
+test("investment, loan proceeds and gross fleet capex are outside operating cash", () => {
+  const r = game();
+  r(
+    'const b=makeBusiness("scooter",1,150000),it=makeBusiness("it",2,3e6);state.businesses=[b,it];it.op.releaseNo=1;it.op.clients=15',
+  );
+  assert.ok(
+    r(
+      'operate(it,"venture")&&reportAction(b,"permit",{city:0})&&reportAction(b,"buy-0",{model0:0,count0:4,credit0:true})',
+    ),
+  );
+  assert.ok(
+    r(
+      "advance(true);const x=b.financeHistory[0],y=it.financeHistory[0];x.financing===b.op.finance&&x.capex===108000&&b.account===150000+x.flow-x.capex+x.financing",
+    ),
+  );
+  assert.ok(
+    r(
+      "y.financing===900000&&it.account===3e6+y.flow+y.financing&&decodeSave(encodeSave(state))",
+    ),
+  );
+});

@@ -34,6 +34,8 @@ function checkRegisters(b, list) {
   if (b.cashDay != null)
     ok(
       nat(b.cashDay.day) &&
+        (b.cashDay.financing == null ||
+          Number.isSafeInteger(b.cashDay.financing)) &&
         ["flow", "capex", "internal", "owner"].every((k) =>
           Number.isSafeInteger(b.cashDay[k]),
         ),
@@ -47,6 +49,7 @@ function checkRegisters(b, list) {
       "capex",
       "internal",
       "owner",
+      "financing",
       "operating",
     ])
       if (r[k] != null) ok(Number.isSafeInteger(r[k]));
