@@ -137,7 +137,8 @@ document.addEventListener("click", (e) => {
       "Сейчас будет списано " +
         money(price) +
         " за производство и рекламу. Продажи начнутся в день " +
-        v.launch +
+        (v.launch === 0 ? state.day + Math.max(...b.op.house.products.flatMap((item, i) =>
+          v["pick" + i] ? [brandLead(item, v["qty" + i], v.production ?? 0)] : [])) : v.launch) +
         ". Остатки останутся на складе.",
       () => {
         const msg = reportAction(b, "plan", v);

@@ -9,6 +9,7 @@ test("brand paid campaigns debit only on actual days, grow audience and stop", (
   assert.ok(r("cmd('campaign',{paidChannel:0,paidBudget:10000,paidDays:2,paidGoal:0})"));
   assert.ok(r("const initial=o.audience;industryDay(b,false);o.audience===initial&&o.house.social[0].campaign.spent===0"));
   assert.ok(r("advance(true);o.audience>initial&&o.house.social[0].campaign.spent===10000&&o.house.social[0].campaign.remaining===1"));
+  assert.ok(r("cmd('media-0',{media:0})"));
   assert.ok(r("advance(true);o.house.social[0].campaign.spent===20000&&o.house.social[0].campaign.remaining===0"));
   assert.ok(r("advance(true);o.house.social[0].campaign.spent===20000&&decodeSave(JSON.stringify(state)).businesses.length===1"));
 });

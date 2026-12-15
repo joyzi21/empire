@@ -57,7 +57,6 @@ function brandCampaignDay(b, f) {
     f.fixed += c.budget;
     s.followers += growth;
     o.audience += growth;
-    s.last = state.day;
     s.lastGrowth = growth;
     s.lastGrowthDay = state.day;
     c.spent += c.budget;
