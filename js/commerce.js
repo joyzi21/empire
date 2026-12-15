@@ -65,9 +65,28 @@ industries.seller = {
     );
   },
   day({ b, o, f, staff, demand, roll, l }) {
+    let restock = 0;
+    if (o.manager)
+      for (const item of b.items) {
+        if (
+          item.qty > 2 ||
+          !item.listed.length ||
+          autoUsed(b) + 8 > sellerCapacity(b)
+        )
+          continue;
+        const cost = 8 * vendorPrice(b, prod(item.id));
+        if (b.account - restock < cost + f.fixed) continue;
+        restock += cost;
+        item.value += cost;
+        item.quality =
+          ((item.quality || 1) * item.qty + SUPPLIERS[o.source].quality * 8) /
+          (item.qty + 8);
+        item.qty += 8;
+      }
+    f.principal = -restock;
     const fbo = o.delivery,
       storage = autoUsed(b) * (fbo ? 4 : 1) + o.warehouse * 180;
-    const ads = adPlan(b, f.fixed + storage, 100000).ads;
+    const ads = adPlan(b, f.fixed + storage + restock, 100000).ads;
     const reach =
       (0.7 + o.content * 0.16 + o.brand * 0.3 + Math.log1p(ads / 350) * 0.25) *
       (0.7 + 0.3 * staff(0)) *
@@ -85,7 +104,7 @@ industries.seller = {
         const v = platform(id),
           price = x.prices[id] || p.price,
           impressions = Math.round(
-            22 * p.demand * v.demand * reach * demand * (1 + 0.25 * fbo),
+            16 * p.demand * v.demand * reach * demand * (1 + 0.25 * fbo),
           );
         views += impressions;
         const wanted = Math.round(
@@ -134,6 +153,7 @@ industries.seller = {
     f.fixed += storage;
     if (defects) f.incident = "Брак списан со склада";
     f.metrics = {
+      Автозакупка: money(restock),
       Показы: views,
       Конверсия: pct(f.volume / (views || 1)),
       Продано: f.volume,
@@ -376,7 +396,7 @@ industries.eventrent = {
     const clients = Math.round(
       ((o.dispatch || o.manager ? 3 : 0) *
         demand *
-        (o.kind === 0 && d % 7 > 4 ? 1.5 : 1) *
+        (o.kind === 0 && weekday(d) >= 5 ? 1.5 : 1) *
         marketWillingness(price, rate)) /
         Math.sqrt(days),
     );

@@ -194,3 +194,41 @@ test("chance outcomes, loss cap and wallet isolation", () => {
     ),
   );
 });
+test("scale requires successful operations, not cash alone", () => {
+  const r = company("detail");
+  assert.ok(r('b.account=1e8;act("train")&&!act("scale")'));
+  assert.ok(
+    r(
+      'for(let i=0;i<6;i++){if(b.op.kits<10)act("kits");act("slot");day()}act("scale")&&act("manager")',
+    ),
+  );
+  assert.ok(r('act("kits");day();b.last.volume>0'));
+});
+test("supplier premium reconciles unsold inventory and writeoffs", () => {
+  const r = company("lounge");
+  assert.ok(
+    r(
+      'const before=b.account;["set-supplier-1","food","bar","tobacco"].every(act)&&industryAssets(b)===before-b.account',
+    ),
+  );
+  assert.ok(
+    r(
+      "day();industryAssets(b)+b.last.inventory===before-b.account+b.last.cashDelta",
+    ),
+  );
+});
+test("all active listings can be acquired and exit without instant arbitrage", () => {
+  const r = game();
+  r("state.cash=2e11");
+  for (const key of r("companyOffers().map(x=>x.key)")) {
+    assert.ok(
+      r(
+        `(()=>{const o=companyOffers().find(x=>x.key==="${key}");return companyBuy(o.key,o.price)&&companyBid(state.businesses.at(-1))<=o.price&&!companySell(state.businesses.at(-1).id,companyBid(state.businesses.at(-1)))})()`,
+      ),
+      key,
+    );
+  }
+  assert.ok(
+    r("advance(true);decodeSave(JSON.stringify(state)).businesses.length===16"),
+  );
+});

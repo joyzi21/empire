@@ -135,6 +135,10 @@ industries.it = {
       ),
     );
     o.clients = clamp(o.clients + leads - churn, 0, b.level * 3000);
+    if (o.releaseNo && o.fit === 0 && !o.clients) {
+      o.releaseNo = 0;
+      f.incident = "Продукт закрыт · исследуй рынок и подготовь новый MVP";
+    }
     const mrr = o.clients * price;
     if (o.releaseNo && o.bugs > 45) {
       o.fit = Math.max(0, o.fit - 2);
@@ -145,6 +149,7 @@ industries.it = {
     f.cost += o.clients * 65 + o.groups * 12000 + o.bugs * 250;
     f.cost += (Math.max(0, f.revenue - f.fixed - f.cost) * o.dilution) / 100;
     f.metrics = {
+      "Срок проекта": o.work ? o.due : "—",
       "До сдачи · трудодни": o.work / 100,
       "Релиз / прогресс": o.releaseNo + " · " + o.progress + "/6",
       "Ошибки / техдолг": o.bugs + " / " + o.debtTech,
@@ -253,7 +258,7 @@ industries.logistics = {
             0,
             Math.min(
               total - busy,
-              Math.floor(staff(0) - busy + 0.2),
+              Math.floor(staff(0) - busy + 0.4),
               Math.floor(staff(1) * 5),
               offers,
             ),
@@ -261,7 +266,7 @@ industries.logistics = {
         : 0;
     const loaded = o.back && roll(19) < 0.55 + 0.08 * o.hubs;
     const pay = Math.round(
-      count * [119000, 350000, 760000][route] * tar * (loaded ? 1.35 : 1),
+      count * [151000, 445000, 940000][route] * tar * (loaded ? 1.35 : 1),
     );
     if (count)
       o.runs.push({ end: d + days, count, pay, insured: !!o.insurance });
@@ -353,9 +358,9 @@ industries.platform = {
     );
     const outage = roll(5) > reliability;
     const orders = Math.min(
-      Math.floor(1200 * staff(1)),
+      Math.floor(1800 * staff(1)),
       Math.round(
-        Math.min(o.customers * 0.11, listings * 0.38) *
+        Math.min(o.customers * 0.14, listings * 0.52) *
           demand *
           (outage ? 0.2 : 1),
       ),
@@ -363,13 +368,13 @@ industries.platform = {
     const refunds = Math.floor(orders * (0.08 + (outage ? 0.12 : 0)));
     const gmv = orders * 2500,
       commission = Math.round((orders - refunds) * 2500 * rate);
-    const subs = o.ads ? monthToDay(o.merchants * 1000) : 0,
-      ads = o.ads === 2 ? orders * 40 : 0;
+    const subs = o.ads ? monthToDay(Math.min(o.merchants, orders) * 1000) : 0,
+      ads = o.ads === 2 ? orders * 60 : 0;
     const fulfillment =
       orders *
       Math.max(
         65,
-        170 - o.network * 18 - o.centers * 25 - (o.services.pickup ? 30 : 0),
+        130 - o.network * 18 - o.centers * 25 - (o.services.pickup ? 30 : 0),
       );
     const payment = gmv * 0.019,
       loss = gmv * (o.fraud ? 0.003 : 0.012);
@@ -653,7 +658,9 @@ industries.oil = {
       o.building = 0;
     }
     const cap = o.wind * 1200 + o.thermal * 2000;
-    const outage = roll(3) < 0.015 + (o.wear * 0.001) / (1 + staff(1));
+    const outage =
+      roll(3) <
+      0.015 + (o.wear * 0.001) / (1 + staff(1)) + (staff(1) ? 0 : 0.25);
     const potential =
       o.wind * 1200 * (0.22 + roll(2) * 0.67) +
       (o.permit ? o.thermal * 2000 : 0);

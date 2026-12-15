@@ -210,7 +210,10 @@ function settleInterest() {
   for (const b of state.businesses) {
     if (!b.op?.debt) continue;
     const p = state.businesses.find((x) => x.id === b.op.bankId);
-    const charge = Math.min(Math.max(0,b.account),Math.ceil((b.op.debt * 0.15) / YEAR_DAYS));
+    const charge = Math.min(
+      Math.max(0, b.account),
+      Math.ceil((b.op.debt * 0.15) / YEAR_DAYS),
+    );
     moveInternal(b, p, charge, "Процент по проекту");
   }
 }

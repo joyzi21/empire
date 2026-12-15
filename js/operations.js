@@ -107,7 +107,7 @@ function operationCommands(b) {
       disabled:
         !allowed ||
         b.closed ||
-        price > b.account ||
+        price > (b.type === "bank" ? distributable(b) : b.account) ||
         !Number.isSafeInteger(price) ||
         price < 0,
       run() {
@@ -206,7 +206,7 @@ function operationCommands(b) {
       o.wins >= l * 5 &&
       b.reputation >= 35 + l * 4 &&
       o.skill >= l &&
-      b.staff >= m.roles.length &&
+      o.team.every(Boolean) &&
       b.total > 0,
     () => b.level++,
     "asset",
@@ -279,7 +279,12 @@ function industryDay(original, actual = false) {
       if (--o.services[k] <= 0) delete o.services[k];
     b.age++;
   }
-  const depreciation = Math.min(o.book, Math.ceil(o.book / 400));
+  const workInProgress =
+    b.type === "oil" ? [0, 350000000, 580000000][o.building] : 0;
+  const depreciation = Math.max(
+    0,
+    Math.ceil((o.book - workInProgress) / (b.type === "oil" ? 1000 : 400)),
+  );
   o.book -= depreciation;
   for (const k of ["revenue", "cost", "fixed", "inventory", "principal"])
     f[k] = Math.round(f[k]);
@@ -337,14 +342,20 @@ function industryDetail(b) {
   const report = (r) =>
     line("Выручка", money(r.revenue)) +
     line("Переменные расходы", money(r.cost)) +
-    line("Списание запасов", money(r.inventory)) +
+    line(
+      b.type === "bank" ? "Дефолты и изменение резервов" : "Списание запасов",
+      money(r.inventory),
+    ) +
     line("Постоянные расходы", money(r.fixed)) +
     line("В том числе зарплаты", money(r.payroll)) +
     line("Уже оплачено расходов", money(r.expenses)) +
     line("Амортизация", money(r.depreciation)) +
     line("Налог на прибыль", money(r.tax)) +
     line("Прибыль", signed(r.profit), r.profit < 0 ? "negative" : "positive") +
-    line("Движение капитала", signed(r.principal)) +
+    line(
+      b.type === "seller" ? "Автозакупки" : "Движение капитала",
+      signed(r.principal),
+    ) +
     line("К зачислению за день", signed(r.cashDelta));
   const groups = new Map();
   for (const c of operationCommands(b)) {
@@ -401,6 +412,31 @@ function industryDetail(b) {
       )
       .join("") +
     "</div>" +
+    (b.type === "club"
+      ? section("Прошедшие события") +
+        panel(
+          b.results
+            .filter(
+              (x) =>
+                x.metrics?.["Бюджет программы"] &&
+                x.metrics["Бюджет программы"] !== money(0),
+            )
+            .slice(0, 8)
+            .map((x) =>
+              line(
+                "День " +
+                  x.day +
+                  " · " +
+                  x.metrics.Событие +
+                  " · бюджет " +
+                  x.metrics["Бюджет программы"],
+                signed(x.profit),
+              ),
+            )
+            .join("") ||
+            "<p>Здесь появятся результаты проведённых вечеров.</p>",
+        )
+      : "") +
     section("Финансы") +
     '<div class="grid two">' +
     panel("<h3>Прогноз</h3>" + report(f)) +

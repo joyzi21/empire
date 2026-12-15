@@ -250,13 +250,13 @@ industries.factory = {
         "Заказ · " +
           n +
           " шт. / " +
-          (n === 250 ? 6 : n === 1500 ? 15 : 22) +
+          (n === 250 ? 6 : n === 1500 ? 19 : 26) +
           " дн.",
         0,
         o.pattern && !o.order && o.fabric >= n,
         () => {
           o.order = o.remaining = n;
-          o.due = state.day + (n === 250 ? 6 : n === 1500 ? 15 : 22);
+          o.due = state.day + (n === 250 ? 6 : n === 1500 ? 19 : 26);
           o.stage = o.rejects = 0;
           o.fabric -= n;
           o.wip = n * 550;
@@ -307,7 +307,7 @@ industries.factory = {
         if (++o.stage === 4) {
           f.volume = o.order - o.rejects;
           f.revenue =
-            f.volume * (o.order === 250 ? 1710 : 1480) * (d > o.due ? 0.5 : 1);
+            f.volume * (o.order === 250 ? 2040 : 1690) * (d > o.due ? 0.5 : 1);
           if (d > o.due) f.incident = "Просрочка · оплата снижена вдвое";
           f.inventory = o.wip;
           o.order = o.wip = o.stage = 0;
@@ -338,6 +338,7 @@ industries.lounge = {
   initial: {
     venues: 0,
     pipes: 5,
+    premium: 0,
     tobacco: 0,
     food: 0,
     bar: 0,
@@ -385,7 +386,10 @@ industries.lounge = {
         label + " · 60 порций",
         unit * 60 * (1 + o.supplier * 0.3),
         o[id] < 1500,
-        () => (o[id] += 60),
+        () => {
+          o[id] += 60;
+          o.premium += unit * 60 * o.supplier * 0.3;
+        },
         "stock",
       );
     add(
@@ -403,8 +407,12 @@ industries.lounge = {
       () => (o.party = 1),
     );
   },
-  assets: (o) => o.tobacco * 280 + o.food * 205 + o.bar * 155,
+  assets: (o) => o.tobacco * 280 + o.food * 205 + o.bar * 155 + o.premium,
   day({ o, f, d, demand, staff, roll }) {
+    if (o.manager && !o.booked && o.venues) {
+      o.booked = 4;
+      f.cost += 600;
+    }
     const hours = o.hours ? 10 : 6,
       duration = 2 + o.menu * 0.5,
       capacity = Math.floor(
@@ -414,7 +422,7 @@ industries.lounge = {
       (13 + o.zone * 7) *
         o.venues *
         demand *
-        (d % 7 > 4 ? 1.65 : 1) *
+        (weekday(d) >= 5 ? 1.65 : 1) *
         (1 + 0.4 * o.party + 0.16 * o.interior + 0.1 * o.hours) +
         o.booked +
         o.regular / 15,
@@ -438,14 +446,20 @@ industries.lounge = {
         )
       : 0;
     const waste = Math.ceil((o.food - served) * 0.08);
+    const value = industries.lounge.assets(o) - o.premium;
+    const quality = value ? o.premium / (value * 0.3) : 0;
+    const premium = value
+      ? Math.round(((served * 640 + waste * 205) * o.premium) / value)
+      : 0;
+    o.premium -= premium;
     o.food -= served + waste;
     o.bar -= served;
     o.tobacco -= served;
     const ticket = 2050 + 650 * o.menu + 900 * o.interior;
     f.revenue = ticket * served;
-    f.inventory = served * 640 + waste * 205;
+    f.inventory = served * 640 + waste * 205 + premium;
     f.volume = served;
-    f.cost = served * 155 * o.menu;
+    f.cost += served * 155 * o.menu;
     f.fixed +=
       o.venues * (4200 + o.zone * 4200 + o.interior * 1500) +
       o.pipes * 70 +
@@ -455,7 +469,7 @@ industries.lounge = {
       f.incident = "Зал закрыт до включения возрастного контроля";
     o.regular = clamp(
       o.regular +
-        Math.floor(served * (0.13 + o.supplier * 0.1)) -
+        Math.floor(served * (0.13 + quality * 0.1)) -
         (served < guests * 0.6 ? 3 : 0),
       0,
       250,
@@ -525,7 +539,7 @@ industries.club = {
       o.manager &&
       !o.booked &&
       o.sites &&
-      d % 7 >= 4 &&
+      weekday(d) >= 4 &&
       b.account >= nightCost(o)
     ) {
       o.booked = 1;
@@ -537,15 +551,15 @@ industries.club = {
       Math.floor(staff(0) * 200),
     );
     const audience = Math.round(
-      (90 + o.theme * 38 + o.venue * 55) *
+      (105 + o.theme * 38 + o.venue * 55) *
         demand *
-        (d % 7 >= 5 ? 1.45 : 0.75) *
+        (weekday(d) >= 5 ? 1.45 : 0.75) *
         (0.6 + 0.4 * staff(2)) *
         (1 + 0.5 * o.ad + 0.1 * o.sound + 0.25 * !!o.services.eventrent) *
         (roll(8) < 0.2 ? 0.5 : 1),
     );
     const n = o.booked ? Math.min(cap, audience) : 0;
-    const tickets = n * (1200 + o.theme * 500),
+    const tickets = n * (1500 + o.theme * 400),
       bar = Math.min(n, Math.floor(190 * staff(1))) * 820,
       vip = o.vip * Math.min(10, Math.floor(n / 22)) * 6500;
     f.volume = n;
