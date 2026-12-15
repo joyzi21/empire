@@ -16,8 +16,7 @@ function detail() {
   if (!b) return businesses();
   if (b.op) return industryDetail(b);
   if (b.type === "resale") return shopDetail(b);
-  if (b.type === "ads")
-    return accountPanel(b) + analyticsPanel(b) + agencyDetail(b);
+  if (b.type === "ads") return agencyDetail(b);
   if (b.type === "eventrent")
     return accountPanel(b) + analyticsPanel(b) + rentalDetail(b);
   if (special(b)) return accountPanel(b) + analyticsPanel(b) + shopDetail(b);
