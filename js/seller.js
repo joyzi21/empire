@@ -81,7 +81,7 @@ function sellDay({ b, o, f, d, staff, demand, roll }) {
         8 * unit <= spendable &&
         occupied(b, o.destination) + 8 <= stores[o.destination].cap
       ) {
-        receive(b, x, 8, o.destination, unit, SUPPLIERS[o.source].quality);
+        procure(b, x, 8, unit);
         spendable -= unit * 8;
         f.principal -= unit * 8;
       }
@@ -249,7 +249,7 @@ function sellerReport(b) {
     lines = list.flatMap((r) => r.sales || []).filter(matches);
   const total = (i) => sumBy(lines, (x) => x[i]);
   const rows = list.map((r) => {
-    if (!r.sales && !channel && !category) return r;
+    if (!channel && !category) return r;
     const part = (r.sales || []).filter(matches);
     return {
       day: r.day,
@@ -279,7 +279,7 @@ function sellerReport(b) {
       choice("category", "Категория", ["Все", ...cats], category) +
       doBtn("Применить фильтры", "filter") +
       line(
-        "Продано за всё время",
+        "Продано за всё время учёта",
         sumBy(financeHistory(b), (r) =>
           sumBy((r.sales || []).filter(matches), (x) => x[3]),
         ),
@@ -453,7 +453,12 @@ function sellerDesk(b) {
                 .join(""),
           )
         );
-      if (tab === "staff") return teamDesk(b);
+      if (tab === "staff")
+        return (
+          note(
+            "Управляющий заказывает по 8 штук выставленного товара, когда остаётся две или меньше. Он учитывает оплаченные поставки и свободные места. Опт приходит через два дня.",
+          ) + teamDesk(b)
+        );
       const f = forecast(b);
       return (
         commandGroup(
@@ -505,6 +510,7 @@ Object.assign(industries.seller, {
   assets: (o) => sumBy(o.inbound || [], (x) => x.qty * x.price),
   finalize(b, f) {
     if (!f.sales) return;
+    f.direct = sumBy(f.sales, (x) => x[7] + x[8] + x[9]);
     distribute(
       f.sales,
       12,

@@ -130,7 +130,20 @@ function pointDay({ b, o, f, d, demand, roll }) {
       expense: fixed + cost,
       profit: revenue - fixed - cost,
     };
-    f.locations.push([x.id, revenue, x.last.profit, parcels, returns, penalty]);
+    f.locations.push([
+      x.id,
+      revenue,
+      x.last.profit - (x.prepaid || 0),
+      parcels,
+      returns,
+      penalty,
+      cost,
+    ]);
+    x.prepaid = 0;
+  }
+  for (const x of o.locations.filter((x) => x.closed && x.prepaid)) {
+    f.locations.push([x.id, 0, -x.prepaid, 0, 0, 0, 0]);
+    x.prepaid = 0;
   }
   f.metrics = {
     Открыто: list.length,
@@ -142,12 +155,23 @@ function allocateSites(b, f) {
   if (!f.locations?.length) return;
   const sites = b.op.locations,
     charges = f.profit - sumBy(f.locations, (r) => r[2]);
-  for (const [i, r] of f.locations.entries()) {
-    r[2] +=
-      Math.round((charges * (i + 1)) / f.locations.length) -
-      Math.round((charges * i) / f.locations.length);
+  const count = f.locations.filter(
+    (r) => !sites.find((x) => x.id === r[0]).closed,
+  ).length;
+  let i = 0;
+  for (const r of f.locations) {
     const site = sites.find((x) => x.id === r[0]);
+    if (count && site.closed) {
+      site.profit += r[2];
+      continue;
+    }
+    const divisor = count || f.locations.length;
+    r[2] +=
+      Math.round((charges * (i + 1)) / divisor) -
+      Math.round((charges * i) / divisor);
+    i++;
     site.profit += r[2];
+    if (site.closed) continue;
     site.last.profit = r[2];
     site.last.expense = r[1] - r[2];
   }
@@ -158,13 +182,19 @@ function networkReport(b) {
   const rows = reportRows(b).map((r) => {
     if (!selected) return r;
     const item = r.locations?.find((x) => x[0] === selected);
-    return { day: r.day, revenue: item?.[1] || 0, profit: item?.[2] || 0 };
+    return {
+      day: r.day,
+      revenue: item?.[1] || 0,
+      profit: item?.[2] || 0,
+      direct: item ? item[6] : r.locations ? 0 : undefined,
+    };
   });
+  const periodRows = reportRows(b);
   const totals = sites
     .map((x) => ({
       name: x.name,
       value: sumBy(
-        reportRows(b),
+        periodRows,
         (r) => r.locations?.find((y) => y[0] === x.id)?.[2] || 0,
       ),
     }))
@@ -179,6 +209,14 @@ function networkReport(b) {
         selected,
       ) +
       doBtn("Показать", "filter") +
+      line(
+        b.type === "pickup" ? "Посылки за период" : "Поездки за период",
+        sumBy(periodRows, (r) =>
+          sumBy(r.locations || [], (x) =>
+            !selected || x[0] === selected ? x[3] : 0,
+          ),
+        ),
+      ) +
       (totals.length
         ? line("Лучший · " + totals[0].name, signed(totals[0].value)) +
           line("Худший · " + totals.at(-1).name, signed(totals.at(-1).value)) +
@@ -200,6 +238,7 @@ function pointCommand(b, id, v) {
     if (
       !z ||
       !PICKUP_NETWORKS[v.network] ||
+      (v.pointName && locations.some((x) => x.name === v.pointName)) ||
       o.points >= pointLimit(o) ||
       !transact(b, z[4], "Ремонт перед открытием", "asset")
     )
@@ -217,13 +256,18 @@ function pointCommand(b, id, v) {
   const [action, key] = id.split("-"),
     x = locations.find((t) => t.id === Number(key));
   if (!x || x.closed) return false;
+  function localExpense(amount, reason) {
+    if (!transact(b, amount, reason)) return false;
+    x.prepaid = (x.prepaid || 0) + amount;
+    return true;
+  }
   if (
     action === "shift" &&
     validInt(v["hours" + key], 0, 2) &&
     validInt(v["workers" + key], 1, 12)
   ) {
     const n = v["workers" + key];
-    if (!transact(b, Math.max(0, n - x.staff) * 2900, "Подбор операторов"))
+    if (!localExpense(Math.max(0, n - x.staff) * 2900, "Подбор операторов"))
       return false;
     x.staff = n;
     x.hours = v["hours" + key];
@@ -232,12 +276,12 @@ function pointCommand(b, id, v) {
   if (
     action === "manage" &&
     !x.manager &&
-    transact(b, 2500, "Назначение управляющего")
+    localExpense(2500, "Назначение управляющего")
   ) {
     x.manager = true;
     return "Управляющий будет следить за оборудованием";
   }
-  if (action === "close" && transact(b, x.rent * 2, "Расторжение аренды")) {
+  if (action === "close" && localExpense(x.rent * 2, "Расторжение аренды")) {
     x.closed = state.day;
     o.points--;
     return "Точка закрыта. История сохранена";
@@ -253,7 +297,7 @@ function pointCommand(b, id, v) {
   if (
     ["room", "gear"].includes(action) &&
     x[action] < 100 &&
-    transact(b, action === "room" ? 3600 : 5000, "Ремонт · " + x.name)
+    localExpense(action === "room" ? 3600 : 5000, "Ремонт · " + x.name)
   ) {
     x[action] = 100;
     return "Состояние восстановлено";

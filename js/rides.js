@@ -296,7 +296,15 @@ function rideDay({ b, o, f, season, roll, demand, d }) {
       expense: overhead + repairs + depreciation + rides * 16,
       profit: 0,
     };
-    f.locations.push([a.id, revenue, revenue - a.last.expense, rides]);
+    f.locations.push([
+      a.id,
+      revenue,
+      revenue - a.last.expense,
+      rides,
+      0,
+      0,
+      rides * 16 + depreciation,
+    ]);
     a.charged = a.serviced = 0;
   }
   o.jobs = o.moved = 0;
@@ -381,7 +389,11 @@ function rideDesk(b) {
                   ? line(
                       a.last.weather + " · поездок " + a.last.rides,
                       signed(a.last.profit),
-                    ) + line("Ремонт и зарядка", money(a.last.repairs))
+                    ) +
+                    line("Ремонт и зарядка", money(a.last.repairs)) +
+                    line("Готовы к началу смены", a.last.ready) +
+                    line("Износ и потери", money(a.last.depreciation)) +
+                    line("Расходы с налогом", money(a.last.expense))
                   : "") +
                   field("start" + i, "Разблокировка, ₽", a.start) +
                   field("minute" + i, "Минута, ₽", a.price, 1, 50) +

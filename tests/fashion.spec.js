@@ -8,6 +8,12 @@ journey(
     await act("media-2");
     await select("media", 1);
     await act("media-4");
+    expect(await read(() => state.businesses[0].op.audience)).toBeGreaterThan(
+      220,
+    );
+    expect(
+      await read(() => activeFans(state.businesses[0].op.house)),
+    ).toBeGreaterThan(0);
     for (const [i, kind] of [1, 0].entries()) {
       await jump("design");
       await fill("pname", i ? "Контур" : "Север");
@@ -31,7 +37,10 @@ journey(
       ).toBeGreaterThan(0);
       if (!i)
         expect(
-          await read(() => state.businesses[0].op.house.drops[0].profit),
+          await read(() => {
+            const drop = state.businesses[0].op.house.drops[0];
+            return drop.profit - drop.overhead;
+          }),
         ).toBeGreaterThan(0);
     }
     expect(await read(() => state.businesses[0].op.house.drops.length)).toBe(2);

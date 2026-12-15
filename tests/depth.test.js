@@ -234,3 +234,40 @@ test("register validation rejects orphan locations and missing products", () => 
   );
   assert.throws(() => s("decodeSave(JSON.stringify(state))"), /register/);
 });
+test("brand release charges only its own direct costs plus assigned overhead", () => {
+  const r = setup("fashion");
+  assert.ok(
+    r(
+      "cmd('create',{brandName:'Город',position:0,specialty:1,visual:0,target:0,seedMoney:0})&&cmd('design',{kind:1,pname:'Свет',concept:0,fabric:0})&&cmd('sample-0')&&cmd('check-0')&&cmd('plan',{pick0:true,qty0:10,price0:4500,mode:1,channelBrand:0,collection:'Май',budget:1000,launch:state.day+2})",
+    ),
+  );
+  assert.ok(
+    r(
+      "day();day();day();const drop=o.house.drops[0];drop.profit-drop.overhead===b.total&&drop.overhead>0",
+    ),
+  );
+});
+test("address charges follow hiring and lease termination", () => {
+  const r = setup("pickup");
+  assert.ok(
+    r(
+      "cmd('open',{place:0,network:0,pointName:'Юг'})&&!cmd('open',{place:0,network:0,pointName:'Юг'})&&cmd('open',{place:1,network:0})",
+    ),
+  );
+  assert.ok(
+    r(
+      "day();const prev=o.locations[0].profit;cmd('close-1');day();o.locations[0].profit===prev-2*o.locations[0].rent&&sumBy(o.locations,x=>x.profit)===b.total",
+    ),
+  );
+});
+test("manager respects wholesale delivery time without a second charge", () => {
+  const r = setup("seller");
+  assert.ok(
+    r(
+      "depots(b);o.manager=true;o.source=1;b.items=[{id:'case',qty:0,value:0,bins:[0],prices:{},listed:['vendo']}];day();o.inbound.length===1&&b.items[0].qty===0&&b.last.principal<0",
+    ),
+  );
+  assert.ok(
+    r("day();day();!o.inbound.length&&b.last.principal===0&&b.items[0].qty>0"),
+  );
+});

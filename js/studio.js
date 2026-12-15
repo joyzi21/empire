@@ -95,6 +95,7 @@ function studioAction(b, id, v) {
         last: -10,
       })),
     };
+    ui(b).tab = "social";
     return "Марка создана. Запусти первую кампанию";
   }
   const [action, index] = id.split("-"),
@@ -306,7 +307,9 @@ function brandDay(ctx) {
       continue;
     }
     const age = d - drop.launch;
-    const access = [1, 0.68, 1, 1, 0.9, 1.5, 0.8][drop.mode];
+    if (age === 0) drop.earlyLeft = activeFans(h);
+    if (o.manager && age >= 10 && drop.mode !== 6) drop.discount = true;
+    const access = [1, age < 2 ? 0.68 : 1, 1, 1, 0.9, 1.5, 0.8][drop.mode];
     const promo =
       1 + Math.log1p(drop.marketing / 3800) * 0.28 + drop.anticipation / 150;
     const fade = drop.mode === 6 ? 1 : 1 / (1 + 0.24 * age);
@@ -325,7 +328,15 @@ function brandDay(ctx) {
             roll(i + 93),
         ),
       );
-      const orders = Math.min(capacity, line.qty - line.sold, target);
+      const privateSale = drop.mode === 1 && age < 2;
+      const orders = Math.min(
+        capacity,
+        line.qty - line.sold,
+        target,
+        privateSale ? (drop.earlyLeft ?? activeFans(h)) : Infinity,
+      );
+      if (privateSale)
+        drop.earlyLeft = (drop.earlyLeft ?? activeFans(h)) - orders;
       capacity -= orders;
       drop.pre = Math.max(0, drop.pre - orders);
       const ret = Math.min(
@@ -433,7 +444,7 @@ function brandDesk(b) {
           card(
             brandSteps[b.level - 1],
             note(
-              "Для роста нужны продажи и сообщество. Первое достижение — 15 продаж и 250 подписчиков. Далее 70 продаж, 2 распроданных тиража и 10 постоянных клиентов. Для национальной сети нужен поп-ап и 300 продаж, для международной — флагман и 1 000 продаж.",
+              "Управляющий снижает цену остатков на 30% через 10 дней после релиза, кроме постоянной коллекции. Для роста нужны продажи и сообщество. Первое достижение — 15 продаж и 250 подписчиков. Далее 70 продаж, 2 распроданных тиража и 10 постоянных клиентов. Для национальной сети нужен поп-ап и 300 продаж, для международной — флагман и 1 000 продаж.",
             ),
           ) +
           commandGroup(b, (c) => ["shop", "studio", "terms"].includes(c.id)) +
@@ -542,7 +553,7 @@ function brandDesk(b) {
               : "") +
             choice("mode", "Механика", releases) +
             note(
-              "Ранний доступ ограничивает аудиторию. Предзаказ собирает заявки без оплаты. Коллаборация стоит ещё 8 500 ₽. У постоянной коллекции спрос не затухает.",
+              "Ранний доступ на два дня только для активных поклонников. Предзаказ собирает заявки без оплаты. Коллаборация стоит ещё 8 500 ₽. У постоянной коллекции спрос не затухает.",
             ) +
             choice(
               "channelBrand",
@@ -592,7 +603,7 @@ function brandDesk(b) {
         );
       return (
         note(
-          "Прибыль коллекции учитывает разработку, продвижение, логистику, возвраты и себестоимость проданного. Общий штат и налог показаны в аналитике фирмы.",
+          "Прямой результат учитывает разработку, продвижение, логистику, возвраты и себестоимость. Затраты команды, износ и налог делятся между выпусками в работе. Простой отражается в отчёте фирмы.",
         ) +
         [...h.drops]
           .reverse()
@@ -629,7 +640,12 @@ function brandDesk(b) {
                 line("Пошив", money(x.production)) +
                 line("Продвижение", money(x.marketing)) +
                 line("Выручка", money(x.revenue)) +
-                line("Прибыль выпуска", signed(x.profit)) +
+                line("Прямой результат", signed(x.profit)) +
+                line("Общие расходы и налог", money(x.overhead || 0)) +
+                line(
+                  "Чистая прибыль выпуска",
+                  signed(x.profit - (x.overhead || 0)),
+                ) +
                 line(
                   "Новые покупатели / подписчики",
                   x.newBuyers + " / +" + x.newFans,
@@ -657,7 +673,27 @@ Object.assign(industries.fashion, {
   hint: "Выбери стиль, познакомь аудиторию с маркой и проверь спрос небольшой партией. Подписчики не гарантируют продаж.",
   day: brandDay,
   desk: brandDesk,
-  command: studioAction,
+  command(b, id, v) {
+    const before = b.op.spent;
+    const message = studioAction(b, id, v);
+    if (message && b.op.house)
+      b.op.house.assigned = (b.op.house.assigned || 0) + b.op.spent - before;
+    return message;
+  },
+  finalize(b, f) {
+    const h = b.op.house;
+    if (!h || b.closed) return;
+    const active = h.drops.filter((x) => !x.end || x.end === state.day);
+    const shared =
+      f.fixed + f.depreciation + f.tax + f.expenses - (h.assigned || 0);
+    h.assigned = 0;
+    active.forEach((x, i) => {
+      x.overhead =
+        (x.overhead || 0) +
+        Math.round((shared * (i + 1)) / active.length) -
+        Math.round((shared * i) / active.length);
+    });
+  },
   assets: (o) =>
     o.house
       ? sumBy(o.house.drops, (x) =>

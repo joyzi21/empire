@@ -10,11 +10,15 @@ function scenario(type, seed, strategy, days) {
     fail = strategy === 3;
   const capital =
     openingReserve(c) +
-    ({ ads: 300000, resale: 460000, eventrent: 102000, seller: 30000 }[type] ||
-      0);
+    ({ ads: 300000, resale: 460000, seller: 30000 }[type] || 0);
   const b = makeBusiness(type, seed, capital),
     o = b.op;
   state.businesses = [b];
+  b.entryCost = openingCost(c);
+  b.invested = b.entryCost;
+  const checkpoints = [],
+    cmd = (id, v = {}) => reportAction(b, id, v);
+
   const act = (id) => operate(b, id);
   const choose = (k, i) => act("set-" + k + "-" + i);
   let qty = 1;
@@ -39,9 +43,11 @@ function scenario(type, seed, strategy, days) {
         else if (type === "ads") b.ads = 25000;
         else if (type === "resale") b.ads = 50000;
       } else {
-        if (o && o.wear >= 55) act("repair");
-        if (o && high && i === 0) act("hire0");
-        if (o && high && i % 10 === 0) {
+        if (o && !["scooter", "pickup"].includes(type) && o.wear >= 55)
+          act("repair");
+        if (o && high && !["pickup", "fashion"].includes(type) && i === 0)
+          act("hire0");
+        if (o && high && industries[type].expansion && i % 10 === 0) {
           act("train");
           act("scale");
         }
@@ -65,6 +71,7 @@ function scenario(type, seed, strategy, days) {
               if (!low) {
                 act("photo");
                 choose("delivery", 1);
+                shop("channel", "velora");
               }
             }
             for (const id of low
@@ -74,13 +81,20 @@ function scenario(type, seed, strategy, days) {
                 : ["case", "light"]) {
               const x = b.items.find((x) => x.id === id);
               if (!x || x.qty <= 4) shop("buy", id, low ? 6 : 10);
-              if (!x) shop("list", id + "|vendo");
+              if (!x) {
+                shop("list", id + "|vendo");
+                if (!low) shop("list", id + "|velora");
+              }
             }
             break;
           case "pickup":
-            if (!i) {
-              choose("zone", low ? 0 : high ? 2 : 1);
-              act("open");
+            if (!i) cmd("open", { place: low ? 4 : 0, network: 0 });
+            if (high && i % 14 === 0 && o.points < 5 && b.account > 90000)
+              cmd("open", { place: o.points % 4, network: 0 });
+            for (const x of points(o)) {
+              if (x.gear < 65) cmd("gear-" + x.id);
+              if (x.room < 60) cmd("room-" + x.id);
+              if (high && x.profit > 50000 && !x.manager) cmd("manage-" + x.id);
             }
             break;
           case "detail":
@@ -88,24 +102,65 @@ function scenario(type, seed, strategy, days) {
             choose("job", low ? 0 : high ? 2 : 1);
             act("slot");
             break;
-          case "eventrent":
+          case "scooter":
             if (!i) {
-              act("buy");
-              if (!low) act("buy");
-              if (high) act("lease");
-              choose("insured", 1);
+              cmd("permit", { city: 0 });
+              cmd("buy-0", {
+                model0: 0,
+                count0: low ? 2 : high ? 10 : 5,
+                credit0: high,
+              });
             }
-            act("dispatch");
+            for (const a of o.locations) {
+              const k = a.id - 1;
+              if (fleetAt(o, a.id).some((x) => x.health < 55))
+                cmd("repair-" + k);
+              if (fleetAt(o, a.id).some((x) => x.battery < 35))
+                cmd("charge-" + k);
+              if (
+                fleetAt(o, a.id).length < (low ? 2 : high ? 10 : 5) &&
+                b.account > 60000
+              )
+                cmd("buy-" + k, { model0: 0, count0: 1 });
+            }
+            if (
+              high &&
+              o.locations.length === 1 &&
+              b.account > 250000 &&
+              cmd("permit", { city: 2 })
+            )
+              cmd("buy-1", { model1: 0, count1: 6 });
             break;
           case "fashion":
-            if (!o.sample) {
-              act("sample");
-              if (!low) act("lookbook");
-              if (high) act("influencer");
-              act("pre");
+            if (!i) {
+              cmd("create", {
+                brandName: "Двор",
+                position: 0,
+                visual: 0,
+                target: 0,
+                specialty: 1,
+                seedMoney: 0,
+              });
+              cmd("design", { kind: 1, pname: "Тень", concept: 0, fabric: 0 });
+              cmd("sample-0");
+              cmd("check-0");
             }
-            if (!o.qty && !o.batch) act("batch");
-            if (o.qty && !o.live) act("drop");
+            if (i % (low ? 7 : high ? 2 : 4) === 0)
+              cmd("media-" + (high ? 2 : 0), { media: i % 3 });
+            const last = o.house.drops.at(-1);
+            if (!last || last.end)
+              cmd("plan", {
+                pick0: true,
+                qty0: low ? 6 : high ? 25 : 12,
+                price0: 4500,
+                mode: i ? 2 : 1,
+                channelBrand: 0,
+                collection: "Выпуск " + i,
+                budget: high ? 3000 : 0,
+                launch: state.day + 2,
+              });
+            else if (state.day - last.launch > 6)
+              cmd("discount-" + (o.house.drops.length - 1));
             break;
           case "factory":
             if (!i) {
@@ -159,6 +214,8 @@ function scenario(type, seed, strategy, days) {
               if (!low) choose("back", 1);
               choose("insurance", 1);
             }
+            for (const t of truckList(o))
+              if (t.mileage >= 55) act("maintain" + t.id);
             act("route");
             break;
           case "platform":
@@ -212,30 +269,36 @@ function scenario(type, seed, strategy, days) {
       !Number.isSafeInteger(netWorth())
     )
       throw Error(type + " unsafe");
-    if (i % 50 === 0 || i === days - 1) decodeSave(JSON.stringify(state));
+
     if (!halt && (b.closed || f.blocked || b.account < 0)) halt = i + 1;
     sales += f.revenue;
     variable += f.cost + (f.inventory || 0) + (f.fee || 0) + (f.ship || 0);
     expenses += f.revenue - f.profit - (f.tax || 0);
     profit += f.profit;
     if (f.revenue > 0) trades++;
+    if ([100, 500, 1000, 1500].includes(i + 1)) {
+      decodeSave(JSON.stringify(state));
+      if (profit !== b.total || !Number.isSafeInteger(profit))
+        throw Error(type + " profit " + profit + " vs " + b.total);
+      checkpoints.push({
+        type,
+        seed,
+        strategy,
+        days: i + 1,
+        capital,
+        start: openingCost(c) + capital,
+        sales,
+        variable,
+        expenses,
+        profit,
+        capex: b.invested - b.entryCost,
+        halt,
+        account: b.account,
+        trades,
+      });
+    }
   }
-  return {
-    type,
-    seed,
-    strategy,
-    days,
-    capital,
-    start: c.cost + capital,
-    sales,
-    variable,
-    expenses,
-    profit,
-    capex,
-    halt,
-    account: b.account,
-    trades,
-  };
+  return checkpoints;
 }
 run(scenario.toString());
 const types = run("CATALOG.map(c=>c.id)");
@@ -243,8 +306,8 @@ const samples = [];
 for (const type of types) {
   for (const strategy of [0, 1, 2, 3])
     for (const seed of [17, 29, 43])
-      samples.push(run(`scenario("${type}",${seed},${strategy},100)`));
-  samples.push(run(`scenario("${type}",17,1,1000)`));
+      samples.push(...run(`scenario("${type}",${seed},${strategy},1500)`));
+  console.log("✓ " + type);
 }
 const format = (x) => Math.round(x).toLocaleString("ru-RU");
 const percent = (x) => (Number.isFinite(x) ? (x * 100).toFixed(1) + "%" : "—");
@@ -263,7 +326,9 @@ for (const type of types) {
   });
   const { start, capital, sales, variable, expenses, profit, capex } = means[1];
   const gross = (sales - variable) / sales;
-  const stress = samples.find((x) => x.type === type && x.days === 1000);
+  const stress = samples.find(
+    (x) => x.type === type && x.days === 1000 && x.strategy === 1,
+  );
   table.push([
     type,
     format(start),
@@ -293,7 +358,7 @@ fs.writeFileSync(
   "docs/balance.md",
   `# Воспроизводимый расчёт
 
-npm run simulate · 100 дней × 4 стратегии × 3 семени (17, 29, 43) и 1 000 дней с семенем 17. Один бизнес без конкурентов, дополнительных вливаний, личной зарплаты и расходов владельца в результате фирмы. Мир сбрасывается между сценариями. Семя задаёт также ID для исходных моделей. В runs.json приведены отдельные запуски и дни остановки.
+npm run simulate · 1 500 дней × 4 стратегии × 3 семени (17, 29, 43). Срезы одного прогона в дни 100, 500, 1 000 и 1 500. Один бизнес без конкурентов, дополнительных вливаний, личной зарплаты и расходов владельца в результате фирмы. Мир сбрасывается между сценариями. Семя задаёт также ID для исходных моделей. В runs.json приведены отдельные запуски и дни остановки.
 
 ## Сбалансированный сценарий
 
@@ -303,9 +368,32 @@ ${md(["Тип", "Старт ₽", "Счёт ₽", "CAPEX ₽", "Расход/д.
 
 ## Прибыль за 100 дней, ₽
 
-Стратегии задают действия по каждому типу в scripts/simulate.js. Осторожный профиль ограничивает объём, сбалансированный регулярно обслуживает мощности, агрессивный расширяет штат и тестирует рост. Неудачный нанимает без продаж или тратит на рекламу. Остановка означает хотя бы один день блокировки, закрытия или отрицательного счёта. Крайние два столбца — отдельный длинный прогон, результат и день первой остановки.
+Стратегии задают действия по каждому типу в scripts/simulate.js. Осторожный профиль ограничивает объём, сбалансированный регулярно обслуживает мощности, агрессивный расширяет штат и тестирует рост. Неудачный нанимает без продаж или тратит на рекламу. Остановка означает хотя бы один день блокировки, закрытия или отрицательного счёта. Крайние два столбца — день 1 000 базового прогона с семенем 17, результат и день первой остановки.
 
 ${md(["Тип", "Осторожный", "Базовый", "Рост", "Неудачный", "Остановки", "1000 д.", "Сбой в день"], results)}
+
+## Накопленная прибыль по стратегиям, ₽
+
+Для каждого горизонта приведено среднее трёх прогонов. Числа включают простои. Полные затраты, продажи, остаток денег, первый день остановки и вложения хранятся в runs.json.
+
+${md(
+  ["Тип", "Профиль", "100", "500", "1000", "1500"],
+  types.flatMap((type) =>
+    ["Осторожный", "Базовый", "Рост", "Неудачный"].map((profile, k) => [
+      type,
+      profile,
+      ...[100, 500, 1000, 1500].map((days) =>
+        format(
+          samples
+            .filter(
+              (x) => x.type === type && x.strategy === k && x.days === days,
+            )
+            .reduce((n, x) => n + x.profit, 0) / 3,
+        ),
+      ),
+    ]),
+  ),
+)}
 `,
 );
 console.log(results.map((r) => r.join(" | ")).join("\n"));

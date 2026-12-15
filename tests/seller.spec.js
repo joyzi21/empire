@@ -48,7 +48,13 @@ journey(
         );
       }),
     ).toBeTruthy();
-    await page.locator('[data-period="7"]').click();
+    for (const n of [30, 100, -1, 7]) {
+      await page.locator('[data-period="' + n + '"]').click();
+      await expect(page.locator('[data-period="' + n + '"]')).toHaveClass(
+        "primary",
+      );
+      await expect(page.locator("[data-chart]")).toHaveCount(2);
+    }
     for (const i of [1, 2]) {
       await select("channel", i);
       await act("filter");

@@ -98,9 +98,12 @@ function postReport(b, r) {
     profit: r?.profit || 0,
   };
   if (r) {
-    row.direct = Math.round(
-      (r.inventory || 0) + (r.cost || 0) + (r.fee || 0) + (r.ship || 0),
-    );
+    row.direct =
+      r.direct ??
+      Math.round(
+        (r.inventory || 0) + (r.cost || 0) + (r.fee || 0) + (r.ship || 0),
+      );
+    row.tax = r.tax || 0;
     if (r.sales) row.sales = r.sales;
     if (r.locations) row.locations = r.locations;
   }
@@ -183,7 +186,12 @@ function analyticsPanel(b) {
       (b.op?.debt || 0) +
       (b.op?.deposits || 0) +
       (b.op?.finance || 0) +
+      (b.type === "ads"
+        ? sumBy(agency(b).contracts, (x) => x.advance || 0)
+        : 0) +
       Math.max(0, -b.account);
+  const tax = sumBy(rows, (x) => x.tax || 0);
+  const taxes = rows.length && rows.every((x) => x.tax !== undefined);
   const full = rows.every((r) => r.direct !== undefined);
   return (
     '<section class="panel analytics"><h3>Результаты по закрытым дням</h3>' +
@@ -207,12 +215,28 @@ function analyticsPanel(b) {
     (full
       ? line("Прямые затраты", money(direct)) +
         line("Валовая прибыль", signed(sales - direct)) +
-        line("Остальные расходы и налог", money(sales - direct - net))
-      : note("До обновления детализация затрат не сохранялась.")) +
+        (taxes
+          ? line(
+              "Прочие расходы до налога",
+              money(sales - direct - net - tax),
+            ) +
+            line("Прибыль до налога", signed(net + tax)) +
+            line("Налог", money(tax))
+          : line("Остальные расходы и налог", money(sales - direct - net)))
+      : note(
+          "Для части дней или выбранного среза детализация затрат недоступна.",
+        )) +
     line("На счёте сейчас", money(b.account)) +
     line(
       "Активы с деньгами",
-      money(companyAssets(b) + b.account + liabilities),
+      money(
+        companyAssets(b) +
+          b.account +
+          liabilities -
+          (b.type === "ads"
+            ? sumBy(agency(b).contracts, (x) => x.advance || 0)
+            : 0),
+      ),
     ) +
     line("Обязательства", money(liabilities)) +
     line("Вложения с начала учёта", money(b.invested || 0)) +
