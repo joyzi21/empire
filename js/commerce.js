@@ -106,6 +106,16 @@ industries.detail = {
       () => (o.bookings = 1),
     );
     add(
+      "recall",
+      "Пригласить постоянных клиентов",
+      600,
+      !o.reminder && o.regulars >= 5,
+      () => {
+        o.reminder = true;
+        o.bookings = 1;
+      },
+    );
+    add(
       "bay",
       "Оборудовать бокс",
       110000,
@@ -119,13 +129,14 @@ industries.detail = {
     const p = [1900, 5200, 12500][o.job],
       factor = [1, 0.8, 1.35][o.rate],
       kits = [1, 3, 6][o.job];
-    if (o.manager) {
+    if (o.manager && !o.bookings) {
       o.bookings = 1;
       f.fixed += 400;
     }
     const leads = o.bookings
       ? Math.round(
-          ([10, 4, 2][o.job] * demand + o.regulars * 0.015) *
+          ([10, 4, 2][o.job] * demand +
+            o.regulars * (o.reminder ? 0.08 : 0.015)) *
             marketWillingness(p * factor, p),
         )
       : 0;
@@ -135,14 +146,36 @@ industries.detail = {
       Math.floor(Math.min(staff(0), staff(1) * 2, o.bays) * [8, 3, 2][o.job]),
     );
     o.bookings = 0;
+    o.reminder = false;
+    const satisfaction = clamp(
+      Math.round(
+        100 -
+          (25 * (leads - jobs)) / Math.max(1, leads) -
+          o.wear * 0.25 -
+          (o.rate === 2 ? 8 : 0),
+      ),
+      0,
+      100,
+    );
+    if (jobs)
+      o.rating = Math.round(0.65 * (o.rating ?? 85) + 0.35 * satisfaction);
     o.kits -= jobs * kits;
-    o.regulars = clamp(o.regulars + jobs - (leads > jobs ? 2 : 1), 0, 120);
+    o.regulars = clamp(
+      o.regulars +
+        Math.round((jobs * (o.rating ?? 85)) / 100) -
+        (leads > jobs ? 2 : 1),
+      0,
+      120,
+    );
     f.inventory = jobs * kits * 300;
     f.volume = jobs;
     f.revenue = jobs * p * factor;
     f.cost = jobs * 220;
     f.metrics = {
       Заявки: leads,
+      Длительность: [60, 160, 240][o.job] + " мин",
+      "Загрузка боксов": pct(jobs / (o.bays * [8, 3, 2][o.job])),
+      Удовлетворённость: o.rating == null ? "—" : pct(o.rating / 100),
       Обслужено: jobs,
       Боксы: o.bays,
       "Остаток химии": o.kits,

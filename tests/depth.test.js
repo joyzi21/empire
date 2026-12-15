@@ -175,3 +175,11 @@ test("project loan conserves net assets and principal is not expense", () => {
     ),
   );
 });
+test("manager does not book a detail shift twice", () => {
+  const r = setup("detail");
+  assert.ok(
+    r(
+      "act('kits');act('slot');o.manager=true;const x=forecast(b).fixed;o.bookings=0;forecast(b).fixed===x+400",
+    ),
+  );
+});
