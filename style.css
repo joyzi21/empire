@@ -1355,3 +1355,34 @@ dialog .row {
 .fin-legend strong {
   white-space: nowrap;
 }
+
+.industry .panel,
+.industry .row,
+.industry .value,
+.industry .stat,
+.industry button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.industry .panel,
+.industry .grid {
+  margin-block: 10px;
+}
+.industry .row {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.industry .value {
+  max-width: 55%;
+}
+.industry button {
+  max-width: 100%;
+}
+.industry .row button {
+  flex: 1 1 115px;
+}
+.industry h3 {
+  overflow-wrap: anywhere;
+}

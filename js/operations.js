@@ -1,0 +1,412 @@
+"use strict";
+// Models declare choices, commands and a daily settlement. Forecasts always use detached data.
+const industries = Object.create(null);
+const stages = ["Старт", "Город", "Регионы", "Страна", "Международный рынок"];
+const pct = (x) => (x * 100).toFixed(1) + "%";
+const sumBy = (rows, f) => rows.reduce((n, x, i) => n + f(x, i), 0);
+const monthToDay = (amount) => Math.round((amount * 12) / YEAR_DAYS);
+const copyData = (x) => JSON.parse(JSON.stringify(x));
+function initOperation(b) {
+  const model = industries[b.type];
+  if (!model || b.op) return;
+  b.op = {
+    version: 1,
+    team: model.roles.map(() => 1),
+    skill: 0,
+    wear: 0,
+    book: 0,
+    spent: 0,
+    wins: 0,
+    manager: false,
+    boost: 0,
+    services: {},
+    ...copyData(model.initial),
+  };
+  for (const [id] of model.options || []) b.op[id] ??= 0;
+  b.staff = sumBy(b.op.team, (x) => x);
+}
+function checkOperation(b) {
+  if (!b.op) return;
+  const o = b.op,
+    m = industries[b.type],
+    nat = (n) => Number.isSafeInteger(n) && n >= 0 && n <= 1e14;
+  if (
+    !m ||
+    o.version !== 1 ||
+    !Array.isArray(o.team) ||
+    o.team.length !== m.roles.length ||
+    !o.team.every((n) => nat(n) && n <= 30) ||
+    ![o.book, o.spent, o.wins, o.skill, o.wear, o.boost].every(nat) ||
+    !o.services ||
+    typeof o.services !== "object" ||
+    !Number.isInteger(b.level) ||
+    b.level < 1 ||
+    b.level > 5 ||
+    (m.options || []).some(
+      ([id, , opts]) => !nat(o[id]) || o[id] >= opts.length,
+    ) ||
+    Object.entries(m.initial).some(([k, val]) =>
+      Array.isArray(val)
+        ? !Array.isArray(o[k])
+        : typeof val === "number"
+          ? !nat(o[k])
+          : typeof o[k] !== typeof val,
+    ) ||
+    (m.invalid && m.invalid(o, b))
+  )
+    throw Error("invalid operation");
+}
+function industryAssets(b) {
+  const o = b.op;
+  if (!o) return 0;
+  return (
+    o.book +
+    (industries[b.type].assets?.(o, b) || 0) +
+    (o.receivable || 0) -
+    (o.debt || 0)
+  );
+}
+function opLock(b) {
+  const o = b.op;
+  if (!o) return "";
+  if (o.debt || o.receivable) return "Сначала закрой кредит холдинга";
+  if (o.spent || o.internalDay === state.day) return "Дождись расчёта дня";
+  return industries[b.type].lock?.(o, b) || "";
+}
+function distributable(b) {
+  const o = b.op;
+  if (!o) return b.account;
+  return Math.max(
+    0,
+    Math.min(
+      b.account - (industries[b.type].reserve?.(o, b) || 0),
+      b.account - (o.debt || 0),
+    ),
+  );
+}
+function operationCommands(b) {
+  const o = b.op,
+    m = industries[b.type],
+    cmds = [],
+    capital = cat(b.type).cost;
+  function add(
+    id,
+    label,
+    cost,
+    allowed,
+    apply,
+    kind = "expense",
+    group = "Операции",
+  ) {
+    const price = Math.round(cost);
+    cmds.push({
+      id,
+      label,
+      price,
+      group,
+      disabled:
+        !allowed ||
+        b.closed ||
+        price > b.account ||
+        !Number.isSafeInteger(price) ||
+        price < 0,
+      run() {
+        if (price) businessChange(b, -price, label);
+        if (kind === "expense") o.spent += price;
+        if (kind === "asset") o.book += price;
+        apply();
+      },
+    });
+  }
+  for (const [id, title, values, locked] of m.options || []) {
+    values.forEach((name, i) =>
+      add(
+        "set-" + id + "-" + i,
+        (i === o[id] ? "✓ " : "") + name,
+        0,
+        i !== o[id] && !locked?.(o, b),
+        () => (o[id] = i),
+        "none",
+        title,
+      ),
+    );
+  }
+  m.actions?.(b, o, add);
+  m.roles.forEach(([role, wage], i) => {
+    const group = role + " · " + o.team[i] + " × " + money(wage) + "/д.";
+    add(
+      "hire" + i,
+      "Нанять",
+      wage * 2,
+      o.team[i] < 6 * b.level,
+      () => {
+        o.team[i]++;
+        b.staff++;
+      },
+      "expense",
+      group,
+    );
+    add(
+      "fire" + i,
+      "Сократить",
+      wage,
+      o.team[i] > 0,
+      () => {
+        o.team[i]--;
+        b.staff--;
+      },
+      "expense",
+      group,
+    );
+  });
+  const growth = "Развитие";
+  add(
+    "train",
+    "Обучение · " + o.skill + "/5",
+    capital * 0.006 * (1 + o.skill),
+    o.skill < 5 && o.wins >= o.skill * 2,
+    () => o.skill++,
+    "expense",
+    growth,
+  );
+  add(
+    "repair",
+    "Обслуживание · износ " + o.wear + "%",
+    capital * 0.004,
+    o.wear > 0,
+    () => (o.wear = 0),
+    "expense",
+    growth,
+  );
+  add(
+    "manager",
+    o.manager
+      ? "Отозвать управляющего"
+      : "Делегировать · " + money(m.fixed * 0.3) + "/д.",
+    0,
+    o.manager || b.level >= 2,
+    () => (o.manager = !o.manager),
+    "none",
+    growth,
+  );
+  const l = b.level;
+  add(
+    "scale",
+    l < 5
+      ? stages[l] +
+          " · " +
+          l * 5 +
+          " успешных дней, репутация " +
+          (35 + l * 4) +
+          ", навык " +
+          l
+      : "Максимальный масштаб",
+    capital * 0.3 * l,
+    l < 5 &&
+      o.wins >= l * 5 &&
+      b.reputation >= 35 + l * 4 &&
+      o.skill >= l &&
+      b.staff >= m.roles.length &&
+      b.total > 0,
+    () => b.level++,
+    "asset",
+    growth,
+  );
+  return cmds;
+}
+function operate(b, id) {
+  if (!b?.op || saveProblem || !saveOK) return false;
+  const command = operationCommands(b).find((c) => c.id === id);
+  if (!command || command.disabled) return false;
+  command.run();
+  return true;
+}
+function industryDay(original, actual = false) {
+  const b = actual
+    ? original
+    : {
+        ...original,
+        op: copyData(original.op),
+        items: original.items && copyData(original.items),
+        rental: original.rental && copyData(original.rental),
+      };
+  const m = industries[b.type],
+    o = b.op,
+    d = state.day,
+    l = b.level;
+  const roll = (k) =>
+    actual ? noise(d + (state.seed || 0), b.id * 313 + k) : 0.5;
+  const season = 1 + 0.18 * Math.sin((2 * Math.PI * (d - 12)) / YEAR_DAYS);
+  const competition =
+    1 +
+    0.12 *
+      state.businesses.filter(
+        (x) => x.type === b.type && x.id !== b.id && !x.closed,
+      ).length;
+  const demand =
+    (season *
+      (0.65 + b.reputation / 100) *
+      (o.boost ? 1.25 : 1) *
+      (1 + 0.32 * (l - 1)) *
+      (0.72 + 0.56 * roll(1))) /
+    competition;
+  const efficiency = (1 + 0.1 * o.skill) * (1 - o.wear / 200);
+  const staff = (i) => o.team[i] * efficiency;
+  const f = {
+    revenue: 0,
+    cost: 0,
+    fixed: 0,
+    inventory: 0,
+    principal: 0,
+    metrics: {},
+    incident: "",
+    volume: 0,
+  };
+  const wages = sumBy(m.roles, ([, w], i) => w * o.team[i]);
+  if (!b.closed) {
+    f.fixed = Math.round(
+      m.fixed * (1 + 0.35 * (l - 1)) + (o.manager ? m.fixed * 0.3 : 0) + wages,
+    );
+    if (o.manager && o.wear >= 60 && b.account > cat(b.type).cost * 0.004) {
+      o.wear = 0;
+      f.fixed += Math.round(cat(b.type).cost * 0.004);
+    }
+    m.day({ b, o, f, d, l, roll, demand, staff, season, efficiency, actual });
+    o.wear = Math.min(100, o.wear + 1);
+    o.boost = Math.max(0, o.boost - 1);
+    for (const k of Object.keys(o.services))
+      if (--o.services[k] <= 0) delete o.services[k];
+    b.age++;
+  }
+  const depreciation = Math.min(o.book, Math.ceil(o.book / 400));
+  o.book -= depreciation;
+  for (const k of ["revenue", "cost", "fixed", "inventory", "principal"])
+    f[k] = Math.round(f[k]);
+  f.tax = Math.round(
+    Math.max(
+      0,
+      f.revenue - f.cost - f.fixed - f.inventory - o.spent - depreciation,
+    ) * 0.12,
+  );
+  f.payroll = b.closed ? 0 : wages;
+  f.expenses = o.spent;
+  f.depreciation = depreciation;
+  f.cashDelta = f.revenue - f.cost - f.fixed - f.tax + f.principal;
+  f.profit = f.cashDelta - f.principal - o.spent - f.inventory - depreciation;
+  o.spent = 0;
+  if (!b.closed) {
+    if (f.profit > 0 && f.volume > 0) o.wins++;
+    b.reputation = clamp(
+      b.reputation + (f.incident ? -2 : f.volume > 0 ? 1 : -1),
+      10,
+      100,
+    );
+  }
+  if (
+    !Number.isSafeInteger(f.profit) ||
+    !Number.isSafeInteger(b.account + f.cashDelta)
+  )
+    throw Error("invalid settlement " + b.type);
+  return f;
+}
+function postIndustry(b) {
+  const f = industryDay(b, true);
+  businessChange(b, f.cashDelta, "Расчёт дня");
+  b.last = f;
+  b.total += f.profit;
+  b.results.unshift({ day: state.day, ...f });
+  b.results.length = Math.min(90, b.results.length);
+  if (b.account < 0) {
+    b.closed = true;
+    f.blocked = true;
+    f.incident = "Неплатёжеспособность. Пополни счёт и возобнови работу.";
+  }
+  return f.profit;
+}
+function industryDetail(b) {
+  const m = industries[b.type],
+    o = b.op,
+    f = industryDay(b),
+    last = b.last;
+  const panel = (s) => '<section class="panel">' + s + "</section>";
+  const metrics = (r) =>
+    Object.entries(r.metrics || {})
+      .map(([k, v]) => line(k, v))
+      .join("");
+  const report = (r) =>
+    line("Выручка", money(r.revenue)) +
+    line("Переменные расходы", money(r.cost)) +
+    line("Списание запасов", money(r.inventory)) +
+    line("Постоянные расходы", money(r.fixed)) +
+    line("В том числе зарплаты", money(r.payroll)) +
+    line("Уже оплачено расходов", money(r.expenses)) +
+    line("Амортизация", money(r.depreciation)) +
+    line("Налог на прибыль", money(r.tax)) +
+    line("Прибыль", signed(r.profit), r.profit < 0 ? "negative" : "positive") +
+    line("Движение капитала", signed(r.principal)) +
+    line("К зачислению за день", signed(r.cashDelta));
+  const groups = new Map();
+  for (const c of operationCommands(b)) {
+    if (!groups.has(c.group)) groups.set(c.group, []);
+    groups
+      .get(c.group)
+      .push(
+        btn(
+          c.label + (c.price ? " · " + money(c.price) : ""),
+          "op:" + c.id,
+          c.disabled ? "secondary" : "primary",
+          c.disabled,
+        ),
+      );
+  }
+  return (
+    '<div class="industry">' +
+    btn("← Все предприятия", "go:business", "secondary") +
+    heading(stages[b.level - 1], b.name, m.hint) +
+    '<div class="grid three">' +
+    stat("Репутация", b.reputation + "/100") +
+    stat("Успешные дни", o.wins) +
+    stat(
+      "Прибыль · прогноз",
+      signed(f.profit),
+      f.profit < 0 ? "negative" : "positive",
+    ) +
+    "</div>" +
+    (last?.incident
+      ? '<div class="notice">' + esc(last.incident) + "</div>"
+      : "") +
+    accountPanel(b) +
+    panel(
+      line("Доступно для вывода", money(distributable(b))) +
+        line("Долг холдингу", money(o.debt || 0)) +
+        '<div class="row">' +
+        btn(b.closed ? "Возобновить" : "Пауза", "toggle", "secondary") +
+        btn("Продать компанию", "sell", "danger") +
+        "</div><p>" +
+        esc(opLock(b)) +
+        "</p>",
+    ) +
+    section("Прогноз на сегодня") +
+    panel(metrics(f) + (f.incident ? "<p>" + esc(f.incident) + "</p>" : "")) +
+    (m.extra?.(b, o) || "") +
+    '<div class="grid two">' +
+    [...groups]
+      .map(([k, v]) =>
+        panel(
+          "<h3>" + esc(k) + '</h3><div class="row">' + v.join("") + "</div>",
+        ),
+      )
+      .join("") +
+    "</div>" +
+    section("Финансы") +
+    '<div class="grid two">' +
+    panel("<h3>Прогноз</h3>" + report(f)) +
+    (last?.metrics
+      ? panel("<h3>Последний расчёт</h3>" + metrics(last) + report(last))
+      : "") +
+    "</div>" +
+    analyticsPanel(b) +
+    historyHTML(b) +
+    "</div>"
+  );
+}

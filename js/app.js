@@ -112,6 +112,10 @@ document.addEventListener("click", (e) => {
     );
   }
   const b = state.businesses.find((x) => x.id === detailId);
+  if (a === "op")
+    return operate(b, arg)
+      ? finish("Выполнено")
+      : toast("Проверь условия и баланс", true);
   if (b?.type === "eventrent" && a === "rent-buy") {
     const n = amount("#rentQty"),
       cost = n * RENT.unit,
@@ -143,7 +147,7 @@ document.addEventListener("click", (e) => {
   }
   if (b && ["bizfund", "bizwithdraw"].includes(a)) {
     const n = amount("#bizAmount");
-    if (!n || n > (a === "bizfund" ? state.cash : b.account))
+    if (!n || n > (a === "bizfund" ? state.cash : distributable(b)))
       return toast("Проверь сумму и доступный баланс", true);
     const delta = a === "bizfund" ? n : -n;
     state.cash -= delta;
@@ -202,7 +206,7 @@ document.addEventListener("click", (e) => {
     businessChange(b, -cost, "Закупка: " + b.name);
     return finish("Товар поступил на склад");
   }
-  if (a === "upgrade" && b) {
+  if (a === "upgrade" && b && !b.op) {
     const cost = upgradeCost(b);
     if (!canUpgrade(b)) return toast("Улучшение недоступно", true);
     businessChange(b, -cost, "Улучшение: " + b.name);
@@ -210,6 +214,8 @@ document.addEventListener("click", (e) => {
     return finish("Уровень повышен");
   }
   if (a === "toggle" && b) {
+    if (b.op && ((!b.closed && opLock(b)) || (b.closed && b.account <= 0)))
+      return toast(opLock(b) || "Пополни расчётный счёт", true);
     b.closed = !b.closed;
     return finish(b.closed ? "Бизнес на паузе" : "Бизнес возобновлён");
   }

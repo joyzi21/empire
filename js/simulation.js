@@ -41,6 +41,7 @@ const cat = (id) => ALL_BUSINESSES.find((x) => x.id === id),
       (n, b) =>
         n +
         (b.account || 0) +
+        industryAssets(b) +
         cat(b.type).cost * 0.75 +
         (b.stockValue ?? (b.stock || 0) * (b.stockCost || 0)) +
         (b.foodLots || [])
@@ -609,6 +610,7 @@ function rentalDetail(b) {
   );
 }
 function forecast(b, actual = false) {
+  if (b.op) return industryDay(b);
   if (b.type === "ads") return agencyForecast(b);
   if (b.type === "eventrent") return rentModel(b, actual);
   if (special(b)) return shopForecast(b, actual);
@@ -778,6 +780,7 @@ function makeBusiness(id, businessId, reserve) {
   if (special(b)) initShop(b);
   if (id === "eventrent")
     b.rental = { qty: 0, contracts: [], days: 2, price: RENT.reference };
+  initOperation(b);
   return b;
 }
 function startBusiness(id) {
@@ -806,6 +809,10 @@ function advance(batch = false) {
   }
   for (const b of state.businesses) {
     financeHistory(b);
+    if (b.op) {
+      total += postIndustry(b);
+      continue;
+    }
     if (b.type === "ads") {
       const auto = agencyAutoTick(b),
         f = agencyTick(b);

@@ -356,11 +356,11 @@ function shopDetail(b) {
     catalog = auto ? cars : PRODUCTS,
     f = shopForecast(b),
     cats = ["Все", ...new Set(catalog.map((p) => p.category))];
-  return `<div class="row">${btn("← Все предприятия", "go:business", "secondary")}</div><div class="shophero"><div class="eyebrow">EMPIRE / ${auto ? "AUTO TRADER" : "SELLER STUDIO"}</div><h1>${esc(b.name)}</h1><p>${auto ? "Покупай машины, ремонтируй и выставляй на продажу." : "Один склад. Три площадки. Твои цены."}</p><div class="grid three">${stat("Товары на складе", String(b.items.reduce((n, x) => n + x.qty, 0)))}${stat("Вложено в склад", money(b.stockValue))}${stat("Прибыль вчера", signed(b.last?.profit || 0))}</div></div>${auto ? `<div class="panel"><div class="eyebrow">АВТОПЛОЩАДКА</div><h2>${autoUsed(b)} / ${autoSlots(b)} мест занято</h2><p>Свободно: ${autoSlots(b) - autoUsed(b)} · содержание места 100 ₽/день · максимум ${autoDailyCapacity(b)} сделок в день</p>${btn("Добавить " + Math.min(5, 100 - autoSlots(b)) + " мест · " + money(autoExpandCost(b)), "shopexpand", "primary", autoSlots(b) >= 100 || b.account < autoExpandCost(b))}</div>` : section("Каналы продаж") + `<div class="grid three">${channels.map((v, i) => `<div class="channel channel${i}"><h2>${v.name}</h2><p>Комиссия ${v.fee * 100}% · доставка ${money(v.ship)}</p>${btn(b.channels.includes(v.id) ? "Подключён · отключить" : "Подключить", "shopchannel:" + v.id, b.channels.includes(v.id) ? "secondary" : "primary")}</div>`).join("")}</div>`}${auto ? autoDevelopment(b) + autoRepairPanel(b) + autoFinance(b) : ""}${auto ? section("Реклама и поток покупателей") + `<div class="panel"><div class="grid three">${stat("Без рекламы / день", autoTraffic({ ...b, ads: 0 }).toFixed(1))}${stat("С рекламой / день", autoTraffic({ ...b, ads: f.ads }).toFixed(1))}${stat("Множитель спроса", autoAdMultiplier(f.ads).toFixed(2) + "×")}</div><p>Бюджет ${money(b.ads || 0)} в день. Измените его в разделе финансов ниже. Поток рассчитан для готовых авто; продажи ограничены запасом и мощностью. Сначала оплачивается содержание площадки. Если на рекламу не хватает средств, она не запускается и не списывается.</p></div>` : ""}${f.adDeferred ? '<div class="notice">Реклама пропущена: не хватает средств после обязательных расходов. Списание за рекламу: 0 ₽.</div>' : ""}${section("Закупки")}<div class="tabs">${cats.map((c) => btn(c, "shopcat:" + c, shopCategory === c ? "primary" : "secondary")).join("")}</div><div class="shopgrid">${catalog
+  const content = `<div class="row">${btn("← Все предприятия", "go:business", "secondary")}</div><div class="shophero"><div class="eyebrow">EMPIRE / ${auto ? "AUTO TRADER" : "SELLER STUDIO"}</div><h1>${esc(b.name)}</h1><p>${auto ? "Покупай машины, ремонтируй и выставляй на продажу." : "Один склад. Три площадки. Твои цены."}</p><div class="grid three">${stat("Товары на складе", String(b.items.reduce((n, x) => n + x.qty, 0)))}${stat("Вложено в склад", money(b.stockValue))}${stat("Прибыль вчера", signed(b.last?.profit || 0))}</div></div>${auto ? `<div class="panel"><div class="eyebrow">АВТОПЛОЩАДКА</div><h2>${autoUsed(b)} / ${autoSlots(b)} мест занято</h2><p>Свободно: ${autoSlots(b) - autoUsed(b)} · содержание места 100 ₽/день · максимум ${autoDailyCapacity(b)} сделок в день</p>${btn("Добавить " + Math.min(5, 100 - autoSlots(b)) + " мест · " + money(autoExpandCost(b)), "shopexpand", "primary", autoSlots(b) >= 100 || b.account < autoExpandCost(b))}</div>` : section("Каналы продаж") + `<div class="grid three">${channels.map((v, i) => `<div class="channel channel${i}"><h2>${v.name}</h2><p>Комиссия ${v.fee * 100}% · доставка ${money(v.ship)}</p>${btn(b.channels.includes(v.id) ? "Подключён · отключить" : "Подключить", "shopchannel:" + v.id, b.channels.includes(v.id) ? "secondary" : "primary")}</div>`).join("")}</div>`}${auto ? autoDevelopment(b) + autoRepairPanel(b) + autoFinance(b) : ""}${auto ? section("Реклама и поток покупателей") + `<div class="panel"><div class="grid three">${stat("Без рекламы / день", autoTraffic({ ...b, ads: 0 }).toFixed(1))}${stat("С рекламой / день", autoTraffic({ ...b, ads: f.ads }).toFixed(1))}${stat("Множитель спроса", autoAdMultiplier(f.ads).toFixed(2) + "×")}</div><p>Бюджет ${money(b.ads || 0)} в день. Измените его в разделе финансов ниже. Поток рассчитан для готовых авто; продажи ограничены запасом и мощностью. Сначала оплачивается содержание площадки. Если на рекламу не хватает средств, она не запускается и не списывается.</p></div>` : ""}${f.adDeferred ? '<div class="notice">Реклама пропущена: не хватает средств после обязательных расходов. Списание за рекламу: 0 ₽.</div>' : ""}${section("Закупки")}<div class="tabs">${cats.map((c) => btn(c, "shopcat:" + c, shopCategory === c ? "primary" : "secondary")).join("")}</div><div class="shopgrid">${catalog
     .filter((p) => shopCategory === "Все" || p.category === shopCategory)
     .map(
       (p) =>
-        `<div class="productcard"><div class="productart">${p.emoji || { case: "📱", light: "💡", headphones: "🎧", bag: "🎒", bottle: "🧴", hoodie: "👕" }[p.id] || "📦"}</div><div class="productbody"><small>${p.category}</small><h3>${p.name}</h3><div class="cost">${money(auto ? p.cost : supplyPrice(p, SUPPLIERS[0]))}</div>${auto ? `<p>Ремонт за авто: ${money(p.repair)}</p><small>Новые авто поступают без ремонта</small><label>Количество<input id="qty-${p.id}" type="number" min="1" max="${Math.max(1, autoSlots(b) - autoUsed(b))}" value="1"></label>` : `<input id="qty-${p.id}" type="number" min="1" max="1000" value="5" aria-label="Количество">`}${btn("Закупить", "shopbuy:" + p.id, "primary")}</div></div>`,
+        `<div class="productcard"><div class="productart">${p.emoji || { case: "📱", light: "💡", headphones: "🎧", bag: "🎒", bottle: "🧴", hoodie: "👕" }[p.id] || "📦"}</div><div class="productbody"><small>${p.category}</small><h3>${p.name}</h3><div class="cost">${money(auto ? p.cost : vendorPrice(b, p))}</div>${auto ? `<p>Ремонт за авто: ${money(p.repair)}</p><small>Новые авто поступают без ремонта</small><label>Количество<input id="qty-${p.id}" type="number" min="1" max="${Math.max(1, autoSlots(b) - autoUsed(b))}" value="1"></label>` : `<input id="qty-${p.id}" type="number" min="1" max="1000" value="5" aria-label="Количество">`}${btn("Закупить", "shopbuy:" + p.id, "primary")}</div></div>`,
     )
     .join(
       "",
@@ -373,6 +373,7 @@ function shopDetail(b) {
       })
       .join("") || "<p>Склад пуст. Закупи первый товар.</p>"
   }</div>${section("Финансы и управление")}<div class="panel">${line("Выручка", money(f.revenue))}${line("Себестоимость", money(f.cost))}${line("Комиссии", money(f.fee))}${line("Логистика", money(f.ship))}${line("Хранение и расходы", money(f.fixed))}${line("Налог", money(f.tax))}${line("Реклама", money(f.ads))}${line("Прогноз прибыли", signed(f.profit))}${auto ? "<p>Прогноз округлён; реальные сделки случайны. Цена, реклама и репутация влияют на поток покупателей. При цене от трёх рыночных ориентиров спрос исчезает. Размер склада не увеличивает спрос.</p>" : ""}<label>Реклама в день<input id="shopads" type="number" value="${b.ads || 0}"></label>${btn("Сохранить бюджет", "shopads")}${btn(b.closed ? "Возобновить" : "Пауза", "toggle", "secondary")}${auto ? "" : btn("Расширить мощность · " + money(upgradeCost(b)), "upgrade", "secondary", !canUpgrade(b))}${btn("Продать предприятие", "sell", "danger")}</div>${section("История")}${historyHTML(b)}`;
+  return b.op ? content.split(section("Финансы и управление"))[0] : content;
 }
 function shopAction(a, arg, b) {
   initShop(b);
@@ -432,12 +433,13 @@ function shopAction(a, arg, b) {
   );
   if (a === "shopbuy") {
     const n = amount("#qty-" + id),
-      unit = auto ? p.cost : supplyPrice(p, SUPPLIERS[0]);
+      unit = auto ? p.cost : vendorPrice(b, p);
     if (
       !n ||
       n > 1000 ||
       b.account < n * unit ||
-      (auto && n > autoSlots(b) - autoUsed(b))
+      (auto && n > autoSlots(b) - autoUsed(b)) ||
+      (b.op && autoUsed(b) + n > sellerCapacity(b))
     )
       return toast("Проверь баланс или остаток", true);
     if (!x) {
@@ -453,6 +455,10 @@ function shopAction(a, arg, b) {
       b.items.push(x);
     }
     if (auto && !x.qty) x.repaired = false;
+    if (b.op)
+      x.quality =
+        ((x.quality || 1) * x.qty + SUPPLIERS[b.op.source].quality * n) /
+        (x.qty + n);
     x.qty += n;
     x.value += n * unit;
     businessChange(b, -n * unit, "Закупка: " + p.name);

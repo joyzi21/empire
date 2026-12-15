@@ -5,6 +5,7 @@ function accountPanel(b) {
 function detail() {
   const b = state.businesses.find((x) => x.id === detailId);
   if (!b) return businesses();
+  if (b.op) return industryDetail(b);
   if (b.type === "ads")
     return accountPanel(b) + analyticsPanel(b) + agencyDetail(b);
   if (b.type === "eventrent")
@@ -42,7 +43,8 @@ function companyPeriod() {
 function companyAssets(b) {
   const c = cat(b.type);
   return Math.round(
-    c.cost * (0.75 + 0.22 * (b.level - 1)) +
+    industryAssets(b) +
+      c.cost * (0.75 + 0.22 * (b.level - 1)) +
       (b.stockValue || 0) +
       (b.foodLots || [])
         .filter((x) => x.expires > state.day)
@@ -50,6 +52,8 @@ function companyAssets(b) {
   );
 }
 function companyEarnings(b) {
+  if (b.op && b.age < 10)
+    return { profit: 0, basis: "До 10 дней · по активам" };
   const rows = (b.financeHistory || b.results || []).filter(
     (r) =>
       r.day < state.day && r.day >= state.day - 30 && Number.isFinite(r.profit),
@@ -77,7 +81,7 @@ function companyOffer(type, index) {
   b.level = lvl;
   b.age = 30 + Math.floor(r(5) * 140);
   b.reputation = 42 + Math.floor(r(6) * 52);
-  b.staff = 2 + Math.floor(r(7) * 3);
+  if (!b.op) b.staff = 2 + Math.floor(r(7) * 3);
   b.servicePrice = Math.round(
     (servicePrices[type] || 1000) * (0.82 + r(8) * 0.46),
   );
@@ -209,6 +213,7 @@ function companyBuy(key, expected) {
   return true;
 }
 function saleRestriction(b) {
+  if (opLock(b)) return opLock(b);
   if (b.account < 0) return "Сначала погаси отрицательный остаток";
   if (b.type === "ads" && agency(b).contracts.length)
     return "Заверши активные проекты";
