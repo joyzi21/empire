@@ -610,6 +610,16 @@ function bankEquity(b) {
 function bankRisk(o) {
   return o.retail + 0.8 * o.corporate + (o.receivable || 0);
 }
+function branches(o) {
+  return (
+    o.offices ||
+    Array.from({ length: o.branches }, () => ({
+      staff: 1,
+      inflow: 0,
+      expense: 0,
+    }))
+  );
+}
 industries.bank = {
   hint: "Оформи лицензию. Вклады подлежат возврату, выдача займа уменьшает кассу. Норматив капитала 14%, ликвидности 25%. Все ставки и нормативы условные.",
   roles: [
@@ -659,9 +669,29 @@ industries.bank = {
       "branch",
       "Отделение",
       8500000,
-      o.licensed && o.branches < 4 * b.level,
-      () => o.branches++,
+      o.licensed && o.branches < 4 * o.team[1],
+      () => {
+        o.offices = branches(o);
+        o.offices.push({ staff: 1, inflow: 0, expense: 0 });
+        o.branches++;
+      },
       "asset",
+    );
+    branches(o).forEach((x, i) =>
+      add(
+        "office" + i,
+        (x.staff === 1 ? "Усилить смену · +25 000 ₽/д." : "Сократить смену") +
+          " · офис №" +
+          (i + 1),
+        0,
+        true,
+        () => {
+          o.offices = branches(o);
+          o.offices[i].staff = 3 - x.staff;
+        },
+        "none",
+        "Сеть банка",
+      ),
     );
     add(
       "digital",
@@ -679,7 +709,8 @@ industries.bank = {
       o.licensed &&
       equity >= Math.max(1e8, 0.14 * bankRisk(o)) &&
       b.account >= 0.25 * o.deposits;
-    const scale = 1 + o.branches * 0.5 + o.digital * 1.8;
+    o.offices = branches(o);
+    const scale = 1 + sumBy(o.offices, (x) => x.staff * 0.5) + o.digital * 1.8;
     const deposits =
       ok && o.funding && !crisis
         ? Math.max(
@@ -747,7 +778,19 @@ industries.bank = {
     f.revenue = income;
     f.cost = expense;
     f.volume = bankRisk(o);
-    f.fixed += o.branches * 35000 + o.digital * 45000;
+    for (const x of o.offices) {
+      x.today = Math.floor((deposits * x.staff * 0.5) / scale);
+      x.inflow += x.today;
+      const daily = 10000 + 25000 * x.staff;
+      x.expense += daily;
+      f.fixed += daily;
+    }
+    f.fixed += o.digital * 45000;
+    f.funding = deposits;
+    f.drawn = withdrawals;
+    f.issued = issue;
+    f.repaid = principal;
+    f.defaults = defaults;
     if (!ok && o.licensed) {
       f.incident = "Нарушен норматив · выдача остановлена";
       if (d % 10 === 0) f.cost += 2500000;

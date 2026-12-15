@@ -10,6 +10,7 @@ function journey(type, scenario) {
     await page.evaluate(() => {
       state.paused = true;
       state.cash = 1e10;
+      render();
     });
     const click = (id) =>
       page

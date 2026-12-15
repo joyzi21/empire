@@ -154,3 +154,11 @@ test("platform warehouse changes capacity and fixed costs", () => {
     ),
   );
 });
+test("bank branches apportion customer inflows without new revenue", () => {
+  const r = setup("bank", 2e8);
+  assert.ok(
+    r(
+      "['license','branch','branch','office1','set-funding-1'].every(act);day();!b.last.revenue&&o.offices[1].inflow===2*o.offices[0].inflow&&o.deposits===b.last.funding",
+    ),
+  );
+});
