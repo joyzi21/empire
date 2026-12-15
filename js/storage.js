@@ -136,6 +136,7 @@ function decodeSave(raw) {
       throw new Error("invalid dynasty");
   }
   fresh.businesses.forEach((b) => {
+    checkRegisters(b, fresh.businesses);
     checkOperation(b);
     b.account ??= 0;
     b.age ??= 0;

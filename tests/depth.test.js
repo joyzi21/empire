@@ -194,3 +194,43 @@ test("operator cannot conceal payouts or renew active audit", () => {
     ),
   );
 });
+test("previous dev saves keep six companies and settle legacy obligations", () => {
+  const r = game(),
+    s = require("./previous-dev.json");
+  r(
+    "state=decodeSave(" +
+      JSON.stringify(JSON.stringify(s)) +
+      ");const [rental,club,pointsBusiness,freight,brand,seller]=state.businesses",
+  );
+  assert.equal(
+    r("JSON.stringify(state.businesses.map(x=>x.account))"),
+    JSON.stringify(s.businesses.map((x) => x.account)),
+  );
+  assert.ok(
+    r(
+      "!club.op.when&&!club.op.admission&&club.op.booked&&brand.op.batch&&rental.op.dispatch",
+    ),
+  );
+  assert.ok(
+    r(
+      "advance(true);rental.rental.contracts.length===1&&club.last.volume>0&&pointsBusiness.op.locations.length===1&&freight.op.trucks.length===1&&seller.op.depots.length===1",
+    ),
+  );
+  assert.ok(
+    r(
+      "advance(true);advance(true);!rental.rental.contracts.length&&brand.op.qty>0&&decodeSave(JSON.stringify(state)).businesses.length===6",
+    ),
+  );
+});
+test("register validation rejects orphan locations and missing products", () => {
+  const r = setup("scooter");
+  r(
+    "cmd('permit',{city:0});cmd('buy-0',{model0:0,count0:3});o.fleet[0].zone=90",
+  );
+  assert.throws(() => r("decodeSave(JSON.stringify(state))"), /register/);
+  const s = setup("fashion");
+  s(
+    "cmd('create',{brandName:'Яр',position:0,specialty:1,visual:0,target:0,seedMoney:0});o.house.drops=[{mode:1,launch:4,profit:0,lines:[{sku:4}]}]",
+  );
+  assert.throws(() => s("decodeSave(JSON.stringify(state))"), /register/);
+});

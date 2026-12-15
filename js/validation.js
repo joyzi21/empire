@@ -1,0 +1,200 @@
+"use strict";
+// Called before loading a save, when the UI scripts have not yet been evaluated.
+function checkRegisters(b, list) {
+  const o = b.op;
+  const nat = (n) => Number.isSafeInteger(n) && n >= 0;
+  const rows = (a, test) =>
+    Array.isArray(a) && a.every((x) => x != null && test(x));
+  const unique = (a) => new Set(a.map((x) => x.id)).size === a.length;
+  const ok = (v) => {
+    if (!v) throw Error("invalid register " + b.type);
+  };
+  if (b.parentId != null)
+    ok(
+      b.parentId !== b.id &&
+        industries[b.type]?.outlet &&
+        territories[b.region] &&
+        list.some(
+          (x) =>
+            x.id === b.parentId && !x.parentId && x.type === b.type && x.op,
+        ),
+    );
+  if (b.cashJournal != null)
+    ok(
+      rows(
+        b.cashJournal,
+        (r) =>
+          Array.isArray(r) &&
+          nat(r[0]) &&
+          r[1] === b.id &&
+          typeof r[3] === "string" &&
+          r.slice(4).every(Number.isSafeInteger),
+      ),
+    );
+  for (const r of b.financeHistory || []) {
+    if (r.direct != null) ok(Number.isSafeInteger(r.direct));
+    if (r.locations)
+      ok(
+        rows(
+          r.locations,
+          (x) =>
+            Array.isArray(x) && x.length >= 4 && x.every(Number.isSafeInteger),
+        ),
+      );
+    if (r.sales)
+      ok(
+        rows(
+          r.sales,
+          (x) =>
+            Array.isArray(x) &&
+            x.length === 13 &&
+            Number.isInteger(x[0]) &&
+            typeof x[1] === "string" &&
+            x.slice(2).every(Number.isSafeInteger),
+        ),
+      );
+  }
+  if (!o) return;
+  if (b.type === "club") {
+    o.admission ??= 0;
+    o.when ??= 0;
+  }
+  if (b.type === "seller" && o.depots) {
+    ok(
+      rows(o.depots, (x) => nat(x.cap) && nat(x.rent)) &&
+        o.depots[o.destination],
+    );
+    ok(
+      rows(
+        o.inbound,
+        (x) =>
+          o.depots[x.to] &&
+          b.items.some((i) => i.id === x.id) &&
+          [x.qty, x.price, x.due].every(nat) &&
+          Number.isFinite(x.quality),
+      ),
+    );
+    for (const x of b.items)
+      ok(
+        Array.isArray(x.bins) &&
+          x.bins.every((q) => q === null || nat(q)) &&
+          sumBy(x.bins, (q) => q || 0) === x.qty,
+      );
+    for (const a of [o.budgets, o.reserve])
+      ok(Array.isArray(a) && a.length === 3 && a.every(nat));
+  }
+  if (b.type === "pickup" && o.locations)
+    ok(
+      rows(
+        o.locations,
+        (x) =>
+          districts[x.zone] &&
+          PICKUP_NETWORKS[x.network] &&
+          [x.id, x.staff, x.room, x.gear, x.hours, x.parcels, x.rent].every(
+            nat,
+          ) &&
+          Number.isSafeInteger(x.profit),
+      ) &&
+        unique(o.locations) &&
+        o.points === o.locations.filter((x) => !x.closed).length,
+    );
+  if (b.type === "scooter") {
+    ok(
+      rows(
+        o.locations,
+        (x) =>
+          cities[x.zone] &&
+          [
+            x.id,
+            x.plan,
+            x.price,
+            x.start,
+            x.stations,
+            x.workshops,
+            x.depots,
+            x.rides,
+            x.repairs,
+          ].every(nat) &&
+          Number.isSafeInteger(x.profit),
+      ) && unique(o.locations),
+    );
+    ok(
+      rows(
+        o.fleet,
+        (t) =>
+          models[t.type] &&
+          o.locations.some((x) => x.id === t.zone) &&
+          [t.id, t.book, t.used, t.health].every(nat) &&
+          Number.isFinite(t.battery) &&
+          t.battery >= 0 &&
+          t.battery <= 100,
+      ) && unique(o.fleet),
+    );
+  }
+  if (o.house) {
+    const h = o.house;
+    ok(
+      positioning[h.position] &&
+        rows(
+          h.social,
+          (x) =>
+            nat(x.followers) && nat(x.engagement) && Number.isInteger(x.last),
+        ) &&
+        h.social.length === 3,
+    );
+    ok(
+      rows(
+        h.products,
+        (p) =>
+          garments[p.kind] &&
+          typeof p.name === "string" &&
+          [p.unit, p.reference, p.development, p.sample, p.quality].every(nat),
+      ),
+    );
+    ok(
+      rows(
+        h.drops,
+        (d) =>
+          releases[d.mode] &&
+          nat(d.launch) &&
+          Number.isSafeInteger(d.profit) &&
+          rows(
+            d.lines,
+            (x) =>
+              h.products[x.sku] &&
+              [x.qty, x.sold, x.price, x.unit, x.returns].every(nat) &&
+              x.qty >= x.sold,
+          ),
+      ),
+    );
+  }
+  if (o.trucks)
+    ok(
+      rows(o.trucks, (x) => nat(x.id) && nat(x.mileage)) &&
+        unique(o.trucks) &&
+        o.fleet + o.leases === o.trucks.length &&
+        rows(
+          o.runs,
+          (r) =>
+            rows(r.ids, (id) => o.trucks.some((t) => t.id === id)) &&
+            r.ids.length === r.count,
+        ),
+    );
+  if (o.offices)
+    ok(
+      rows(
+        o.offices,
+        (x) => [1, 2].includes(x.staff) && nat(x.inflow) && nat(x.expense),
+      ) && o.offices.length === o.branches,
+    );
+  if (o.warehouses)
+    ok(
+      rows(
+        o.warehouses,
+        (x) => [1, 2].includes(x.shifts) && nat(x.expense) && nat(x.orders),
+      ) && o.warehouses.length === o.centers,
+    );
+  if (o.finance) ok(nat(o.finance) && (b.type !== "oil" || nat(o.tranche)));
+  for (const key of ["shows", "versions", "departed", "shipped"])
+    if (o[key] != null) ok(rows(o[key], (x) => nat(x.day)));
+}
