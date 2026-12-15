@@ -70,3 +70,23 @@ test("retirement preserves ownership and prevents new purchases", () => {
       run("companyAssets(" + JSON.stringify(b) + ")"),
     );
 });
+test("opt-in conversion conserves old accounts, inventory, assets and high levels", () => {
+  const run = game();
+  run(
+    "state=decodeSave(" +
+      JSON.stringify(JSON.stringify(require("./v028.json"))) +
+      ")",
+  );
+  assert.equal(
+    run(`let converted=0;
+ for(const b of state.businesses){
+ b.level=12
+ const before=companyAssets(b),account=b.account,items=JSON.stringify(b.items);
+ if(upgradeLegacy(b)){
+ converted++
+ if(b.op.previousLevel!==12||account!==b.account||before!==companyAssets(b)||items!==JSON.stringify(b.items)||upgradeLegacy(b))throw Error(b.type)
+ }}
+ advance(true);decodeSave(JSON.stringify(state));converted`),
+    14,
+  );
+});

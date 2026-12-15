@@ -108,3 +108,27 @@ test("operational cards fit viewport, actions persist and chance is isolated", a
   expect(await page.evaluate(() => state.chance.history.length)).toBe(1);
   expect(errors).toEqual([]);
 });
+test("legacy conversion is opt-in and creates a restorable backup", async ({
+  page,
+}) => {
+  await page.addInitScript((data) => {
+    if (!localStorage.getItem("empire_dev_v07"))
+      localStorage.setItem("empire_dev_v07", JSON.stringify(data));
+  }, require("./v028.json"));
+  await page.goto("/");
+  await page.evaluate(() => openDetail(3));
+  await page.locator('[data-action="convert"]').click();
+  await page.locator("#cancelModal").click();
+  expect(await page.evaluate(() => state.businesses[2].op)).toBeUndefined();
+  await page.locator('[data-action="convert"]').click();
+  await page.locator("#confirmModal").click();
+  await page.reload();
+  expect(await page.evaluate(() => state.businesses[2].op.version)).toBe(1);
+  expect(
+    await page.evaluate(
+      () =>
+        decodeSave(localStorage.getItem(KEY + "_before_replace")).businesses[2]
+          .op,
+    ),
+  ).toBeUndefined();
+});

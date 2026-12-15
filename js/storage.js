@@ -99,6 +99,11 @@ function decodeSave(raw) {
     )
   )
     throw new Error("invalid save");
+  if (
+    x.businesses.some((b) => b.op) &&
+    new Set(x.businesses.map((b) => b.id)).size !== x.businesses.length
+  )
+    throw Error("duplicate ids");
   checkChance(x.chance);
   const fresh = { ...initial(), ...x };
   if (

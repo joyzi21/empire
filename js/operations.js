@@ -37,7 +37,24 @@ function checkOperation(b) {
     o.team.length !== m.roles.length ||
     !o.team.every((n) => nat(n) && n <= 30) ||
     ![o.book, o.spent, o.wins, o.skill, o.wear, o.boost].every(nat) ||
+    o.skill > 5 ||
+    o.wear > 100 ||
+    typeof o.manager !== "boolean" ||
+    ![o.debt ?? 0, o.receivable ?? 0, b.stockValue ?? 0].every(nat) ||
+    (b.type === "seller" &&
+      (!Array.isArray(b.items) ||
+        !Array.isArray(b.channels) ||
+        b.items.some(
+          (x) =>
+            x.quality != null &&
+            (!Number.isFinite(x.quality) || x.quality < 0 || x.quality > 1.1),
+        ))) ||
+    (b.type === "eventrent" && (!b.rental || o.leased > b.rental.qty)) ||
+    (b.type === "factory" && (o.stage > 3 || o.remaining > o.order)) ||
+    (b.type === "oil" && o.building > 2) ||
     !o.services ||
+    Array.isArray(o.services) ||
+    Object.values(o.services).some((v) => !nat(v) || v > 3) ||
     typeof o.services !== "object" ||
     !Number.isInteger(b.level) ||
     b.level < 1 ||
@@ -341,6 +358,10 @@ function industryDetail(b) {
       .join("");
   const report = (r) =>
     line("Выручка", money(r.revenue)) +
+    line(
+      "Операционная маржа",
+      r.revenue > 0 ? pct((r.profit + r.tax) / r.revenue) : "—",
+    ) +
     line("Переменные расходы", money(r.cost)) +
     line(
       b.type === "bank" ? "Дефолты и изменение резервов" : "Списание запасов",
@@ -390,6 +411,8 @@ function industryDetail(b) {
     accountPanel(b) +
     panel(
       line("Доступно для вывода", money(distributable(b))) +
+        line("Улучшения после износа", money(o.book)) +
+        line("Текущая оценка продажи", money(companyBid(b))) +
         line("Долг холдингу", money(o.debt || 0)) +
         line("Выдано холдингу", money(o.receivable || 0)) +
         '<div class="row">' +
@@ -399,9 +422,27 @@ function industryDetail(b) {
         esc(opLock(b)) +
         "</p>",
     ) +
+    (o.manager
+      ? panel(
+          "<b>Управляющий на смене</b><p>Обслуживание при износе 60%. " +
+            ({
+              seller: "Дозаказ активных карточек по 8 штук.",
+              detail: "Открывает запись.",
+              eventrent: "Принимает заявки.",
+              fashion: "Запускает готовый дроп.",
+              factory: "Берёт малые заказы при наличии ткани.",
+              lounge: "Бронирует столы.",
+              club: "Бронирует вечера с пятницы по воскресенье.",
+              it: "Ищет заказы до выхода продукта.",
+              logistics: "Назначает свободные машины.",
+            }[b.type] || "Стратегические решения остаются за владельцем.") +
+            "</p>",
+        )
+      : "") +
     projectPanel(b) +
     section("Прогноз на сегодня") +
     panel(metrics(f) + (f.incident ? "<p>" + esc(f.incident) + "</p>" : "")) +
+    section("Управление") +
     (m.extra?.(b, o) || "") +
     '<div class="grid two">' +
     [...groups]
@@ -448,4 +489,52 @@ function industryDetail(b) {
     historyHTML(b) +
     "</div>"
   );
+}
+
+// Legacy companies stay on their original formula until the owner opts in.
+function upgradeLegacy(b) {
+  if (!b || b.op || !industries[b.type] || retired.has(b.type)) return false;
+  const oldLevel = b.level || 1,
+    staff = b.staff || 1,
+    assets = companyAssets(b);
+  b.level = Math.min(5, oldLevel);
+  initOperation(b);
+  const o = b.op;
+  o.previousLevel = oldLevel;
+  o.previousStaff = staff;
+  o.skill = Math.min(4, b.level - 1);
+  o.wins = (b.results || []).filter((r) => r.profit > 0).length;
+  if (b.type === "pickup") {
+    o.zone = PICKUP_ZONES.indexOf(pickupZone(b));
+    o.network = PICKUP_NETWORKS.indexOf(pickupNetwork(b));
+    o.team[0] = b.pvzStaff || 1;
+    o.points = 1;
+  } else {
+    for (let n = o.team.length; n < staff; n++) o.team[n % o.team.length]++;
+  }
+  b.staff = sumBy(o.team, (x) => x);
+  if (b.type === "eventrent") {
+    o.insured = Number(!!b.rental.protect);
+    o.term = b.rental.days === 2 ? 0 : b.rental.days === 4 ? 1 : 2;
+  }
+  if (b.type === "seller")
+    o.warehouse = Math.max(0, Math.ceil((autoUsed(b) - 50) / 150));
+  o.book = Math.max(0, assets - companyAssets(b));
+  checkOperation(b);
+  return true;
+}
+function convertLegacy(id) {
+  if (saveProblem || !saveOK) return false;
+  try {
+    const next = copyData(state),
+      target = next.businesses.find((b) => b.id === id);
+    if (!upgradeLegacy(target)) return false;
+    const checked = decodeSave(JSON.stringify(next));
+    if (localStorage.getItem(KEY) !== lastWritten || !replaceSave(checked))
+      return false;
+    state = checked;
+    return true;
+  } catch {
+    return false;
+  }
 }
