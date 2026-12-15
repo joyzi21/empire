@@ -63,3 +63,53 @@ test("seller stock is reconciled at weighted cost", () => {
     ),
   );
 });
+test("prototype to limited drop reconciles inventory", () => {
+  const r = company("fashion");
+  assert.ok(
+    r(
+      '!act("batch")&&act("sample")&&act("lookbook")&&act("batch")&&!act("set-design-1")',
+    ),
+  );
+  assert.ok(
+    r(
+      'day();day();act("drop");day();b.op.qty+b.last.volume===30&&b.last.volume>0',
+    ),
+  );
+});
+test("factory books sale only after four stages", () => {
+  const r = company("factory");
+  assert.ok(r('act("fabric")&&act("pattern")&&act("order250")'));
+  assert.ok(r("day();day();day();!b.last.revenue&&b.op.wip===137500"));
+  assert.ok(
+    r("day();b.last.revenue>0&&b.last.inventory===137500&&b.op.wip===0"),
+  );
+});
+test("lounge checks, consumables and spoilage", () => {
+  const r = company("lounge");
+  assert.ok(
+    r(
+      '["venue","tobacco","bar","food"].every(act);day();b.op.food<60&&!b.last.volume',
+    ),
+  );
+  assert.ok(
+    r(
+      'act("set-checks-1");day();b.last.volume>0&&b.op.tobacco+b.last.volume===60',
+    ),
+  );
+});
+test("night budget expensed once, no unsolicited event", () => {
+  const r = company("club");
+  assert.ok(r('act("build")&&act("book")&&!act("book")'));
+  assert.ok(r("day();b.last.expenses===65000&&b.last.revenue>0"));
+  assert.ok(r("day();!b.last.revenue&&!b.last.expenses"));
+});
+test("artist leaves but master rights persist", () => {
+  const r = company("label");
+  assert.ok(r('act("scout")&&act("sign")&&act("record2")'));
+  assert.ok(r("day();day();!b.last.revenue"));
+  assert.ok(
+    r(
+      "for(let n=0;n<39;n++)day(); !b.op.artists.length&&b.op.catalog.length===1&&b.last.revenue>0",
+    ),
+  );
+});
