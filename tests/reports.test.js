@@ -55,9 +55,9 @@ test("the business cycle is reproducible and demand responds to it", () => {
 test("intercompany funding cancels on consolidation and does not create external revenue", () => {
   const r = game();
   r(
-    `const b=makeBusiness("pickup",1,1e6),bank=makeBusiness("bank",2,4e8);state.businesses=[b,bank];bank.op.licensed=1;b.age=5;b.reputation=60;const before=groupBalance()`,
+    `const b=makeBusiness("pickup",1,1e6),testLender=makeBusiness("bank",2,4e8);state.businesses=[b,testLender];testLender.op.licensed=1;b.age=5;b.reputation=60;const before=groupBalance()`,
   );
-  assert.ok(r('deal(b,"loan2")&&b.op.debt===bank.op.receivable'));
+  assert.ok(r('deal(b,"loan2")&&b.op.debt===testLender.op.receivable'));
   assert.ok(
     r(
       "const after=groupBalance();after.cash===before.cash&&after.assets===before.assets&&after.liabilities===before.liabilities&&!after.revenue&&deal(b,'repay')",
