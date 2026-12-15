@@ -133,6 +133,7 @@ function checkRegisters(b, list) {
   }
   if (o.house) {
     const h = o.house;
+    if(h.history!=null) ok(rows(h.history,r=>[r.day,r.followers,r.fans,r.awareness,r.heat].every(nat)&&nat(r.revenue)&&Number.isSafeInteger(r.profit))&&h.history.length<=100);
     ok(
       positioning[h.position] &&
         rows(

@@ -4,6 +4,7 @@ journey(
   async ({ page, jump, act, fill, select, day, expect, read, snap }) => {
     await fill("brandName", "Тихий район");
     await act("create");
+    await expect(page.locator('[data-brand-chart="followers"]')).toBeVisible();
     await jump("social");
     await act("media-2");
     await select("media", 1);
@@ -44,6 +45,9 @@ journey(
         ).toBeGreaterThan(0);
     }
     expect(await read(() => state.businesses[0].op.house.drops.length)).toBe(2);
+    await jump("overview");
+    await expect(page.locator('[data-brand-chart="followers"] svg')).toBeVisible();
+    await expect(page.locator('[data-brand-chart="profit"] svg')).toBeVisible();
     await snap();
   },
 );

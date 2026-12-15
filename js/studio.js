@@ -136,7 +136,7 @@ function studioAction(b, id, v) {
         last: -10,
       })),
     };
-    ui(b).tab = "social";
+    ui(b).tab = "overview";
     return "Марка создана. Запусти первую кампанию";
   }
   const [action, index] = id.split("-"),
@@ -456,6 +456,59 @@ function brandDay(ctx) {
   if (success < 0)
     f.incident = "Возвраты ухудшают репутацию. Доработай образец.";
 }
+// Brand dashboard uses actual daily observations only. Old saves start recording from today.
+function brandSnapshot(b, f) {
+  const h = b.op.house;
+  return {day:state.day, followers:b.op.audience, fans:activeFans(h),
+    awareness:h.awareness, heat:h.heat, revenue:f.revenue, profit:f.profit};
+}
+function brandTrend(rows, key, label, color) {
+  const data = rows.map(r=>r[key]), n = data.length;
+  const lo = Math.min(0,...data), hi = Math.max(1,...data);
+  const y = value => 90-72*(value-lo)/(hi-lo);
+  const x = i => n===1?150:12+276*i/(n-1);
+  const coords = data.map((value,i)=>x(i)+","+y(value));
+  const monetary = key==="revenue" || key==="profit";
+  const format = value=>monetary?money(value):value.toLocaleString("ru-RU");
+  return '<figure class="brand-chart" data-brand-chart="'+key+'"><figcaption><span>'+esc(label)+'</span><strong>'+
+    (n?esc(format(monetary?sumBy(data,z=>z):data[n-1])):"—")+'</strong></figcaption>'+
+    (n?'<svg viewBox="0 0 300 106" role="img" aria-label="'+esc(label)+'">'+
+      [18,42,66,90].map(yy=>'<path d="M12 '+yy+'H288" class="brand-gridline"/>').join("")+
+      '<path d="M12 '+y(0)+'H288" class="brand-gridline"/>'+
+      (n>1?'<polygon points="'+x(0)+','+y(0)+' '+coords.join(" ")+' '+x(n-1)+','+y(0)+'" fill="'+color+'" opacity=".09"/>':'')+
+      '<polyline points="'+coords.join(" ")+'" fill="none" stroke="'+color+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'+
+      data.map((value,i)=>'<circle cx="'+x(i)+'" cy="'+y(value)+'" r="'+(i===n-1?3.5:1.8)+'" fill="'+color+'"><title>День '+rows[i].day+' · '+esc(format(value))+'</title></circle>').join("")+
+      '</svg><div class="brand-chart-foot"><span>День '+rows[0].day+'</span><span>День '+rows[n-1].day+'</span></div>':note("История появится после завершения игрового дня."))+'</figure>';
+}
+function brandMeter(label,value,max=100) {
+  const n=Math.max(0,Math.min(100,value/max*100));
+  return '<div class="brand-meter"><div><span>'+esc(label)+'</span><strong>'+esc(value+" / "+max)+'</strong></div><div class="brand-track"><i style="width:'+n+'%"></i></div></div>';
+}
+function brandDashboard(b) {
+  const o=b.op,h=o.house, drops=h.drops, last=drops.at(-1);
+  const sold=sumBy(drops,d=>sumBy(d.lines,l=>l.sold));
+  const total=sumBy(drops,d=>sumBy(d.lines,l=>l.qty));
+  const live=drops.filter(d=>!d.end&&d.launch<=state.day);
+  const active=h.social.filter(z=>z.campaign?.remaining).length;
+  const latestNet=last?last.profit-(last.overhead||0):0;
+  const rows=(h.history||[]).slice(-30);
+  const best=drops.filter(d=>d.revenue>0).reduce((a,z)=>!a||z.profit-(z.overhead||0)>a.profit-(a.overhead||0)?z:a,null);
+  const next=!h.products.length?["Разработай первую модель","design"]:
+    !h.products.some(p=>p.inspected)?["Подготовь и проверь образец","design"]:
+    !drops.length?["Спланируй первый дроп","launch"]:
+    active===0?["Запусти продвижение","social"]:["Проверь текущие коллекции","archive"];
+  return '<section class="brand-hero"><span class="brand-eyebrow">EMPIRE / STREETWEAR</span><h2>'+esc(b.name)+'</h2><p>'+esc(brandSteps[b.level-1])+' · '+esc(positioning[h.position][0])+'</p>'+
+    '<div class="brand-kpis">'+stat("Подписчики",o.audience.toLocaleString("ru-RU"))+stat("Активная фанбаза",activeFans(h).toLocaleString("ru-RU"))+
+    stat("Продано изделий",sold.toLocaleString("ru-RU"))+stat("Доля продаж",total?pct(sold/total):"—")+'</div>'+
+    brandMeter("Узнаваемость",h.awareness)+brandMeter("Ажиотаж",h.heat,120)+'</section>'+
+    card("Следующий шаг",note(next[0])+btn(next[0],"jump:"+next[1],"primary"))+
+    '<div class="brand-chart-grid">'+brandTrend(rows,"followers","Рост подписчиков","#e4bd79")+brandTrend(rows,"fans","Активная фанбаза","#a8a9ed")+
+    brandTrend(rows,"revenue","Выручка · до 30 дней","#72d6a5")+brandTrend(rows,"profit","Прибыль · до 30 дней","#e4bd79")+'</div>'+
+    card("Коллекции и маркетинг",line("В продаже",live.length)+line("Активных кампаний",active)+
+      line("Последний дроп",last?last.name:"—")+line("Прибыль последнего дропа",last?signed(latestNet):"—")+
+      line("Лучший дроп по прибыли",best?best.name:"—")+note("Данные дропов отражают фактические продажи, а не прогноз."))+
+    note("Графики строятся по закрытым дням. Для старых сохранений история начинается с первого дня после обновления.");
+}
 function brandDesk(b) {
   const o = b.op,
     h = o.house;
@@ -464,6 +517,7 @@ function brandDesk(b) {
     b,
     h
       ? [
+          ["overview", "Обзор"],
           ["social", "Сообщество"],
           ["design", "Дизайн"],
           ["launch", "Релиз"],
@@ -500,6 +554,7 @@ function brandDesk(b) {
             field("seedMoney", "Дополнительно с личного счёта, ₽", 0) +
             doBtn("Создать марку", "create"),
         );
+      if (tab === "overview") return brandDashboard(b);
       if (tab === "staff")
         return (
           card(
@@ -712,10 +767,8 @@ function brandDesk(b) {
                     ),
                   )
                   .join("") +
-                line(
-                  "Остаток / доля продаж",
-                  total - sold + " / " + pct(sold / total),
-                ) +
+                brandMeter("Продано из тиража",sold,total || 1) +
+                line("Остаток / доля продаж",total-sold+" / "+pct(sold/total)) +
                 line("Возвраты / предзаказы", x.returns + " / " + x.pre) +
                 line("Производство", productionOptions[x.productionMode ?? 0]?.[0] || productionOptions[0][0]) +
                 line("Срок производства", Math.max(...x.lines.map(y => y.lead ?? 0)) + " дн.") +
@@ -765,6 +818,11 @@ Object.assign(industries.fashion, {
   finalize(b, f) {
     const h = b.op.house;
     if (!h || b.closed) return;
+    const row = brandSnapshot(b,f);
+    const history = h.history ??= [];
+    if (history.at(-1)?.day === row.day) history[history.length-1] = row;
+    else history.push(row);
+    if (history.length > 100) history.splice(0,history.length-100);
     const active = h.drops.filter((x) => !x.end || x.end === state.day);
     const shared =
       f.fixed + f.depreciation + f.tax + f.expenses - (h.assigned || 0);

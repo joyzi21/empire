@@ -269,6 +269,20 @@ function commandGroup(b, match) {
   }
   return [...groups].map(([g, v]) => card(g, buttons(v.join("")))).join("");
 }
+const brandNavPaths = {
+  overview:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  social:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/>',
+  design:'<path d="m4 17 12-12 3 3L7 20H4zm10-10 3 3"/>',
+  launch:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
+  archive:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16m-10 4h4"/>',
+  staff:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M3 12h18"/>',
+  result:'<path d="M3 3v18h18M7 16l4-5 4 3 6-8"/>',
+  cash:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-6 5h3"/>',
+  create:'<path d="M12 4v16M4 12h16"/>'
+};
+function brandNavButton(id,label,active) {
+  return '<button type="button" class="'+(active?"primary":"secondary")+'" data-action="jump:'+id+'" aria-current="'+(active?"page":"false")+'"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+(brandNavPaths[id]||"")+'</svg><span>'+esc(label)+'</span></button>';
+}
 function workbench(b, tabs, content) {
   const f = forecast(b),
     tab = ui(b).tab || tabs[0][0],
@@ -289,7 +303,7 @@ function workbench(b, tabs, content) {
           projectPanel(b)
         : content(tab);
   return (
-    '<div class="industry desk">' +
+    '<div class="industry desk'+(b.type==="fashion"?" brand-desk":"")+'">' +
     btn("← Компании", "go:business", "secondary") +
     heading("Компания №" + b.id, b.name) +
     '<div class="desk-stats">' +
@@ -312,7 +326,7 @@ function workbench(b, tabs, content) {
     '<nav class="desk-nav">' +
     menu
       .map(([id, t]) =>
-        btn(t, "jump:" + id, id === tab ? "primary" : "secondary"),
+        b.type==="fashion"?brandNavButton(id,t,id===tab):btn(t, "jump:" + id, id === tab ? "primary" : "secondary"),
       )
       .join("") +
     "</nav>" +
