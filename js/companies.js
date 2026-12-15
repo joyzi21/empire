@@ -15,6 +15,7 @@ function detail() {
   const b = state.businesses.find((x) => x.id === detailId);
   if (!b) return businesses();
   if (b.op) return industryDetail(b);
+  if (b.type === "resale") return shopDetail(b);
   if (b.type === "ads")
     return accountPanel(b) + analyticsPanel(b) + agencyDetail(b);
   if (b.type === "eventrent")

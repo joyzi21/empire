@@ -152,7 +152,11 @@ document.addEventListener("click", (e) => {
       ? finish(message)
       : toast("Проверь сумму, остатки и условия операции", true);
   }
-  if (a === "jump" && b?.op && industries[b.type].desk) {
+  if (
+    a === "jump" &&
+    b &&
+    (industries[b.type]?.desk || ["ads", "resale"].includes(b.type))
+  ) {
     ui(b).tab = arg;
     render();
     window.scrollTo(0, 0);

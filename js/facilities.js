@@ -424,3 +424,27 @@ registerDesk(
       ? line("База", b.op.customers)
       : line("Сверх резерва", signed(b.account - 5000000)),
 );
+function benchmark(b, tabs) {
+  const key = ui(b).tab || tabs[0][0],
+    all = [...tabs, ["result", "Аналитика"], ["cash", "Счёт"]];
+  return (
+    '<div class="desk">' +
+    btn("← Компании", "go:business", "secondary") +
+    heading("Компания №" + b.id, b.name) +
+    line("Счёт", money(b.account)) +
+    line("Прибыль вчера", signed(b.last?.profit || 0)) +
+    '<nav class="desk-nav">' +
+    all
+      .map(([id, title]) =>
+        btn(title, "jump:" + id, key === id ? "primary" : "secondary"),
+      )
+      .join("") +
+    "</nav>" +
+    (key === "cash"
+      ? accountPanel(b)
+      : key === "result"
+        ? analyticsPanel(b)
+        : tabs.find((t) => t[0] === key)[2]) +
+    "</div>"
+  );
+}
