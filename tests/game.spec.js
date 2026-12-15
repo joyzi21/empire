@@ -82,6 +82,8 @@ test("operational cards fit viewport, actions persist and chance is isolated", a
   for (const id of await page.evaluate(() => Object.keys(industries))) {
     await page.evaluate((id) => startBusiness(id), id);
     await expect(page.locator(".industry h1")).toBeVisible();
+    if (id === "seller")
+      await page.locator('[data-action="jump:staff"]').click();
     await page.locator('[data-action="op:hire0"]').click({ timeout: 3000 });
     expect(
       await page.evaluate(() => state.businesses.at(-1).op.team[0]),

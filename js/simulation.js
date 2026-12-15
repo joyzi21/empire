@@ -10,9 +10,10 @@ function log(text, amount) {
   state.ledger.unshift({ day: state.day, text, amount });
   state.ledger = state.ledger.slice(0, 100);
 }
-function businessChange(b, amount, text) {
+function businessChange(b, amount, text, kind = "operation") {
   amount = Math.round(amount);
   b.account = (b.account || 0) + amount;
+  recordCash(b, amount, text, kind);
   log(b.name + ": " + text, amount);
 }
 function change(amount, text) {
@@ -792,6 +793,8 @@ function startBusiness(id) {
   const reserve = openingReserve(c);
   change(-reserve, "Стартовый капитал: " + c.name);
   const b = makeBusiness(id, state.nextId++, reserve);
+  b.invested = openingCost(c);
+  recordCash(b, reserve, "Стартовый счёт", "equity");
   state.businesses.push(b);
   save();
   openDetail(b.id);
@@ -980,11 +983,7 @@ function advance(batch = false) {
     const rows = financeHistory(b);
     if (!rows.some((r) => r.day === state.day)) {
       const r = b.results?.find((r) => r.day === state.day);
-      rows.push({
-        day: state.day,
-        revenue: r?.revenue || 0,
-        profit: r?.profit || 0,
-      });
+      rows.push(postReport(b, r));
     }
   }
   advanceMentorship();

@@ -15,7 +15,7 @@ function vendorPrice(b, p) {
     : supplyPrice(p, SUPPLIERS[0]);
 }
 function sellerCapacity(b) {
-  return 50 + 150 * b.op.warehouse;
+  return sumBy(depots(b), (x) => x.cap);
 }
 industries.seller = {
   hint: "Закупи товар, включи канал и размести карточку. FBO ускоряет выдачу, FBS экономит на хранении. Не забывай про возвраты.",
@@ -49,126 +49,6 @@ industries.seller = {
       !o.brand && o.wins >= 3,
       () => (o.brand = 1),
     );
-    add(
-      "warehouse",
-      "Склад +150 ед.",
-      9000,
-      o.warehouse < 2 * b.level,
-      () => o.warehouse++,
-      "asset",
-    );
-  },
-  extra(b) {
-    return (
-      '<div id="products-section"></div>' +
-      section("Ассортимент · " + autoUsed(b) + " / " + sellerCapacity(b)) +
-      '<div class="panel"><label>Реклама, ₽ в сутки<input type="number" id="shopads" value="' +
-      b.ads +
-      '"></label>' +
-      btn("Сохранить бюджет", "shopads") +
-      "</div>" +
-      shopDetail(b)
-    );
-  },
-  day({ b, o, f, staff, demand, roll, l }) {
-    let restock = 0;
-    if (o.manager)
-      for (const item of b.items) {
-        if (
-          item.qty > 2 ||
-          !item.listed.length ||
-          autoUsed(b) + 8 > sellerCapacity(b)
-        )
-          continue;
-        const cost = 8 * vendorPrice(b, prod(item.id));
-        if (b.account - restock < cost + f.fixed) continue;
-        restock += cost;
-        item.value += cost;
-        item.quality =
-          ((item.quality || 1) * item.qty + SUPPLIERS[o.source].quality * 8) /
-          (item.qty + 8);
-        item.qty += 8;
-      }
-    f.principal = -restock;
-    const fbo = o.delivery,
-      storage = autoUsed(b) * (fbo ? 4 : 1) + o.warehouse * 180;
-    const ads = adPlan(b, f.fixed + storage + restock, 100000).ads;
-    const reach =
-      (0.7 + o.content * 0.16 + o.brand * 0.3 + Math.log1p(ads / 350) * 0.25) *
-      (0.7 + 0.3 * staff(0)) *
-      (0.75 + o.reviews / 150);
-    let capacity = Math.floor((fbo ? 12 : 5) * staff(1) * l),
-      returns = 0,
-      defects = 0,
-      fee = 0,
-      ship = 0,
-      lost = 0,
-      views = 0;
-    for (const x of b.items) {
-      const p = prod(x.id);
-      for (const id of x.listed.filter((id) => b.channels.includes(id))) {
-        const v = platform(id),
-          price = x.prices[id] || p.price,
-          impressions = Math.round(
-            16 * p.demand * v.demand * reach * demand * (1 + 0.25 * fbo),
-          );
-        views += impressions;
-        const wanted = Math.round(
-          impressions *
-            0.04 *
-            marketWillingness(price, p.price * (1 + 0.2 * o.brand)),
-        );
-        let orders = Math.min(capacity, x.qty, wanted);
-        lost += wanted - orders;
-        const ret = Math.min(
-          orders,
-          Math.floor(
-            orders * (0.06 + (1 - (x.quality || 0.96)) * 0.42) +
-              roll(40 + views),
-          ),
-        );
-        const bad = Math.floor(
-          ret * (1 - (x.quality || 0.96) * 0.75) + roll(22 + views),
-        );
-        const sold = orders - ret,
-          unit = x.qty ? Math.round((x.value * (sold + bad)) / x.qty) : 0;
-        x.qty -= sold + bad;
-        x.value -= unit;
-        capacity -= orders;
-        f.inventory += unit;
-        returns += ret;
-        defects += bad;
-        f.volume += sold;
-        f.revenue += price * sold;
-        fee += Math.round(price * sold * v.fee);
-        ship += deliveryCost(o, v, orders + ret);
-      }
-    }
-    b.stockValue = sumBy(b.items, (x) => x.value);
-    o.reviews = clamp(
-      o.reviews + Math.sign(f.volume) - defects * 4 - (lost > 2 ? 2 : 0),
-      0,
-      100,
-    );
-    f.cost = fee + ship + ads;
-    f.fixed += storage;
-    if (defects) f.incident = "Брак списан со склада";
-    f.metrics = {
-      Автозакупка: money(restock),
-      Показы: views,
-      Конверсия: pct(f.volume / (views || 1)),
-      Продано: f.volume,
-      "Возвраты / брак": returns + " / " + defects,
-      "Упущено заказов": lost,
-      Отзывы: o.reviews + "/100",
-      Комиссия: money(fee),
-      Доставка: money(ship),
-      Хранение: money(storage),
-      Реклама: money(ads),
-      "Вклад на продажу": f.volume
-        ? signed((f.revenue - f.inventory - f.cost) / f.volume)
-        : "—",
-    };
   },
 };
 industries.pickup = {

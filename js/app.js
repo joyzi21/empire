@@ -127,6 +127,18 @@ document.addEventListener("click", (e) => {
           ? finish("Правила обновлены")
           : toast("Переход не выполнен. Проверь сохранение.", true),
     );
+  if (a === "do" && b?.op) {
+    const message = reportAction(b, arg, formValues());
+    return message
+      ? finish(message)
+      : toast("Проверь сумму, остатки и условия операции", true);
+  }
+  if (a === "jump" && b?.op && industries[b.type].desk) {
+    ui(b).tab = arg;
+    render();
+    window.scrollTo(0, 0);
+    return;
+  }
   if (a === "jump" && b?.op)
     return document
       .getElementById(arg + "-section")
@@ -175,6 +187,7 @@ document.addEventListener("click", (e) => {
     const delta = a === "bizfund" ? n : -n;
     state.cash -= delta;
     b.account += delta;
+    recordCash(b, delta, "Перевод владельца", "equity");
     log(b.name + ": " + (delta > 0 ? "Пополнение" : "Вывод средств"), 0);
     return finish("Перевод выполнен");
   }

@@ -447,7 +447,7 @@ function shopAction(a, arg, b) {
       n > 1000 ||
       b.account < n * unit ||
       (auto && n > autoSlots(b) - autoUsed(b)) ||
-      (b.op && autoUsed(b) + n > sellerCapacity(b))
+      (b.op && occupiedAfterOrder(b, n))
     )
       return toast("Проверь баланс или остаток", true);
     if (!x) {
@@ -463,13 +463,12 @@ function shopAction(a, arg, b) {
       b.items.push(x);
     }
     if (auto && !x.qty) x.repaired = false;
-    if (b.op)
-      x.quality =
-        ((x.quality || 1) * x.qty + SUPPLIERS[b.op.source].quality * n) /
-        (x.qty + n);
-    x.qty += n;
-    x.value += n * unit;
-    businessChange(b, -n * unit, "Закупка: " + p.name);
+    if (b.op) procure(b, x, n, unit);
+    else {
+      x.qty += n;
+      x.value += n * unit;
+    }
+    businessChange(b, -n * unit, "Закупка: " + p.name, "stock");
   } else if (x && a === "shoprepair" && auto && !x.repaired) {
     x.queued = true;
   } else if (x && a === "shopprice") {
@@ -482,5 +481,9 @@ function shopAction(a, arg, b) {
       : [...x.listed, ch];
   } else return toast("Операция недоступна", true);
   b.stockValue = b.items.reduce((n, x) => n + x.value, 0);
-  return finish("Сохранено");
+  return finish(
+    a === "shopbuy" && b.op?.source === 1
+      ? "Предоплата принята. Поставка через 2 дня"
+      : "Сохранено",
+  );
 }

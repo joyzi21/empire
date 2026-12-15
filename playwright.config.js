@@ -1,8 +1,12 @@
 module.exports = {
   testMatch: "**/*.spec.js",
-  webServer: { command: "npm run dev", url: "http://127.0.0.1:4173" },
+  webServer: {
+    command: "npm run dev",
+    env: { EMPIRE_PORT: "44173" },
+    url: "http://127.0.0.1:44173",
+  },
   use: {
-    baseURL: "http://127.0.0.1:4173",
+    baseURL: "http://127.0.0.1:44173",
     channel: process.env.EMPIRE_CHANNEL,
   },
   projects: [

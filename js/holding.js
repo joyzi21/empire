@@ -161,8 +161,8 @@ function projectDeals(b) {
   return offers;
 }
 function moveInternal(from, to, amount, reason) {
-  businessChange(from, -amount, reason + " → №" + to.id);
-  businessChange(to, amount, reason + " ← №" + from.id);
+  businessChange(from, -amount, reason + " → №" + to.id, "internal");
+  businessChange(to, amount, reason + " ← №" + from.id, "internal");
 }
 function deal(b, id) {
   if (!b?.op || saveProblem || !saveOK) return false;

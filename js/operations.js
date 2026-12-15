@@ -128,7 +128,7 @@ function operationCommands(b) {
         !Number.isSafeInteger(price) ||
         price < 0,
       run() {
-        if (price) businessChange(b, -price, label);
+        if (price) businessChange(b, -price, label, kind);
         if (kind === "expense") o.spent += price;
         if (kind === "asset") o.book += price;
         apply();
@@ -201,7 +201,7 @@ function operationCommands(b) {
       ? "Отозвать управляющего"
       : "Делегировать · " + money(m.fixed * 0.3) + "/д.",
     0,
-    o.manager || b.level >= 2,
+    o.manager || (b.type === "seller" ? o.wins >= 5 : b.level >= 2),
     () => (o.manager = !o.manager),
     "none",
     growth,
@@ -316,6 +316,7 @@ function industryDay(original, actual = false) {
   f.depreciation = depreciation;
   f.cashDelta = f.revenue - f.cost - f.fixed - f.tax + f.principal;
   f.profit = f.cashDelta - f.principal - o.spent - f.inventory - depreciation;
+  m.finalize?.(b, f, actual);
   o.spent = 0;
   if (!b.closed) {
     if (f.profit > 0 && f.volume > 0) o.wins++;
@@ -347,6 +348,7 @@ function postIndustry(b) {
   return f.profit;
 }
 function industryDetail(b) {
+  if (industries[b.type].desk) return industries[b.type].desk(b);
   const m = industries[b.type],
     o = b.op,
     f = industryDay(b),

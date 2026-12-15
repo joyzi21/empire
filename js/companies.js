@@ -237,6 +237,8 @@ function companyBuy(key, expected) {
   );
   state.marketPurchases.push(key);
   change(-o.price, "Покупка готовой компании: " + b.name);
+  b.invested = o.price;
+  recordCash(b, b.account, "Покупка компании", "equity");
   state.businesses.push(b);
   return true;
 }

@@ -1,3 +1,4 @@
+const port = Number(process.env.EMPIRE_PORT || 4173);
 const http = require("node:http");
 const fs = require("node:fs");
 http
@@ -20,4 +21,4 @@ http
         .end(data);
     });
   })
-  .listen(4173, "127.0.0.1", () => console.log("http://127.0.0.1:4173"));
+  .listen(port, "127.0.0.1", () => console.log(`http://127.0.0.1:${port}`));

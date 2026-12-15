@@ -1404,3 +1404,74 @@ dialog .row {
   flex-wrap: wrap;
   margin-block: 10px;
 }
+.desk-nav,
+.desk-stats {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.desk-nav button {
+  font-size: 13px;
+  padding: 9px 12px;
+  min-height: 42px;
+  flex: 1 1 auto;
+}
+.desk-stats .stat {
+  flex: 1 1 120px;
+}
+.desk label,
+.desk details,
+.analytics details {
+  display: block;
+  margin: 12px 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.desk input:not([type="checkbox"]),
+.desk select,
+.analytics select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 5px;
+}
+.desk input[type="checkbox"] {
+  width: 18px;
+  vertical-align: middle;
+  accent-color: var(--gold);
+}
+.desk p,
+.analytics p {
+  line-height: 1.5;
+  margin: 8px 0;
+}
+.desk summary,
+.analytics summary {
+  cursor: pointer;
+  color: var(--gold);
+}
+.book-plot {
+  margin: 16px 0;
+  background: var(--bg);
+  padding: 12px;
+  border-radius: 12px;
+}
+.book-plot svg {
+  width: 100%;
+  display: block;
+}
+.book-plot figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.book-plot small {
+  color: var(--muted);
+}
+.desk .panel button {
+  margin-block: 3px;
+}
+.desk .panel .row button {
+  margin-block: 0;
+}
