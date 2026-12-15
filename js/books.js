@@ -185,7 +185,7 @@ function analyticsPanel(b) {
     liabilities =
       (b.op?.debt || 0) +
       (b.op?.deposits || 0) +
-      (b.op?.finance || 0) +
+      (b.op?.finance || 0) + brandPreorderDebt(b.op?.house)+
       (b.type === "ads"
         ? sumBy(agency(b).contracts, (x) => x.advance || 0)
         : 0) +

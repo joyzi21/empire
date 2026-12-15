@@ -182,35 +182,8 @@ function garmentDemand(b, p, price) {
     (1 + h.heat / 150)
   );
 }
-function brandPreorderDebt(h) {
-  return h ? sumBy(h.drops,d=>sumBy(d.lines,l=>(l.reserved||0)*l.price)) : 0;
-}
-function brandReady(drop,line) {
-  return Math.min(drop.launch,(drop.day ?? drop.launch)+(line.lead ?? 0));
-}
-function brandCalendar(b) {
-  const h=b.op.house, today=state.day, pending=h.drops.filter(d=>!d.end);
-  const events=pending.flatMap(d=>d.lines.map(l=>({d,l,ready:brandReady(d,l)})));
-  const upcoming=events.filter(x=>x.ready>today).sort((a,b)=>a.ready-b.ready);
-  const horizons=[7,14,30,60,90].map(n=>({n,qty:sumBy(upcoming.filter(x=>x.ready<=today+n),x=>x.l.qty)}));
-  return card("Производственный календарь · день "+today,
-    note("Показаны оплаченные партии, их плановая готовность и даты выхода. Готовность до релиза не означает, что товар уже продаётся.")+
-    '<div class="brand-kpis">'+horizons.map(x=>stat("В течение "+x.n+" дн.",x.qty.toLocaleString("ru-RU")+" шт.")).join("")+
-    stat("Всего в пошиве",sumBy(upcoming,x=>x.l.qty).toLocaleString("ru-RU")+" шт.")+'</div>'+
-    line("Готово, ждёт релиза",sumBy(events.filter(x=>x.ready<=today&&x.d.launch>today),x=>x.l.qty)+" шт.")+
-    line("Оплачено покупателями, не отгружено",money(brandPreorderDebt(h))))+
-    (pending.length?pending.slice().sort((a,b)=>a.launch-b.launch).map(d=>{
-      const qty=sumBy(d.lines,l=>l.qty),ready=sumBy(d.lines,l=>brandReady(d,l)<=today?l.qty:0);
-      const preorder=sumBy(d.lines,l=>l.reserved||0);
-      return card(d.name,
-        line("Релиз",d.launch<=today?"В продаже":"День "+d.launch+" · через "+(d.launch-today)+" дн.")+
-        brandMeter("Готовые изделия",ready,qty||1)+
-        d.lines.map(l=>line(h.products[l.sku].name, l.qty+" шт. · "+(brandReady(d,l)<=today?"готово":"день "+brandReady(d,l)+" (через "+(brandReady(d,l)-today)+" дн.)"))).join("")+
-        line("Оплаченные предзаказы",preorder+" шт.")+
-        line("Получено авансов всего",money(d.preReceived||0))+
-        line("Остаток к отгрузке",sumBy(d.lines,l=>l.qty-l.sold)+" шт."));
-    }).join(""):card("Нет запланированных партий",btn("Создать дроп","jump:launch","primary")));
-}
+function brandPreorderDebt(h){return h?sumBy(h.drops,dueCustomers):0}
+function brandReady(drop,line){return line.eta??Math.min(drop.launch,(drop.day??drop.launch)+(line.lead??0))}
 function studioAction(b, id, v) {
   const o = b.op,
     h = o.house;
@@ -249,6 +222,9 @@ function studioAction(b, id, v) {
   }
   const [action, index] = id.split("-"),
     p = h.products[+index];
+  if(action==="horizon"&&[7,14,30,60,90,365].includes(+index)){ui(b).horizon=+index;return "Период обновлён"}
+  if(action==="confirm")return fundOrder(b,h.drops[+index])&&"Заказ оплачен";
+  if(action==="refund")return refundOrder(b,h.drops[+index])&&"Предоплаты возвращены";
   if(action==="smm"){
     if(!validInt(v.smmTier,0,2)||!validInt(v.smmFocus,0,2)||b.closed||
       v.smmTier>Math.min(2,b.level-1)||!transact(b, [12000,50000,180000][v.smmTier],"Настройка SMM"))return false;
@@ -360,7 +336,7 @@ function studioAction(b, id, v) {
     p.inspected = true;
     return "Качество " + p.quality + "/100. Чем ниже оценка, тем выше возвраты";
   }
-  if (action === "plan" || action === "quote") {
+  if (["plan","quote","estimate"].includes(action)) {
     const factory =
       v.internal &&
       state.businesses.find(
@@ -376,6 +352,10 @@ function studioAction(b, id, v) {
     const mode = v.production ?? 0;
     if (!validInt(mode, 0, productionOptions.length - 1) || (factory && mode !== 0)) return false;
     const production = productionOptions[mode], lines = [];
+ const funding=v.mode===3&&!!v.raise,term=v.windowDays??5,rate=[100,50,30][v.depositRate??0];
+ if(!rate||!validInt(term,1,90)||funding&&factory||mode===5&&!o.studio)return false;
+ const slot=v.slot||state.day;
+ if(!validInt(slot,state.day,state.day+365))return false;
     for (const [i, item] of h.products.entries())
       if (v["pick" + i]) {
         const qty = v["qty" + i],
@@ -391,7 +371,7 @@ function studioAction(b, id, v) {
           : Math.round(
               item.unit *
                 (1 - o.deal * 0.06) *
-                (o.studio ? 0.7 : 1) *
+                (o.studio && mode===0 ? 0.7 : 1) *
                 (qty >= 100 ? 0.87 : 1) * production[4],
             );
         lines.push({
@@ -402,10 +382,12 @@ function studioAction(b, id, v) {
           sold: 0,
           quality: item.quality,
           returns: 0,
-          lead: brandLead(item, qty, mode),
+          lead: brandLead(item, qty, mode),deposit:Math.max(1,Math.ceil(price*rate/100)),
         });
       }
-    const earliest = state.day + Math.max(0, ...lines.map((x) => x.lead));
+    const deadline=state.day+term-1;
+    if(!scheduleLines(h,lines,mode,Math.max(slot,funding?deadline+1:slot)))return false;
+    const earliest=Math.max(0,...lines.map(x=>x.eta));
     const launch = v.launch === 0 ? earliest : v.launch;
     if (
       !lines.length ||
@@ -422,14 +404,17 @@ function studioAction(b, id, v) {
       ad = v.budget + (v.mode === 5 ? brandCollabs[collab][1] : 0);
     const units = sumBy(lines, (x) => x.qty);
     if (factory && factory.op.fabric < units) return false;
-    if (action === "quote") return cost + ad;
-    if (cost + ad > b.account || b.closed) return false;
+    const limit=v.limit||units,target=v.target||cost;
+    if(units<supplierMinimum[mode]||!validInt(limit,1,units)||!validInt(target,1,1e12))return false;
+    if(action==="estimate")return {production:cost,ad,lines,launch,ready:earliest,target,deadline,funding};
+    if(action==="quote")return (funding?0:cost)+ad;
+    if((funding?0:cost)+ad>distributable(b)||b.closed)return false;
     if (factory) {
       factory.op.fabric -= units;
       factory.supplyDay = state.day;
       o.internalDay = state.day;
       moveInternal(b, factory, cost, "Пошив коллекции");
-    } else if (!transact(b, cost, "Пошив · " + v.collection, "stock"))
+    } else if (!funding&&!transact(b, cost, "Пошив · " + v.collection, "stock"))
       return false;
     transact(b, ad, "Запуск · " + v.collection);
     const development = sumBy(lines, (x) => {
@@ -442,7 +427,7 @@ function studioAction(b, id, v) {
       name: v.collection,
       mode: v.mode,
       launch,
-      productionMode: mode,
+      productionMode: mode,slot,funding,deadline,limit,target,autoConfirm:!!v.autoConfirm,applied:0,
       collab,
       channel: v.channelBrand,
       marketing: ad + (h.pendingAds || 0),
@@ -465,6 +450,7 @@ function studioAction(b, id, v) {
     });
     h.pendingAds = 0;
     ui(b).tab = "calendar";
+    if(funding)return "Сбор открыт до дня "+deadline;
     return "Пошив оплачен. Релиз в день " + launch;
   }
   const drop = h.drops[+index];
@@ -472,7 +458,7 @@ function studioAction(b, id, v) {
     drop.discount = true;
     return "Цены снижены на 30%";
   }
-  if (action === "archive" && drop && !drop.end && drop.launch <= state.day &&
+  if (action === "archive" && drop && !drop.end && !drop.funding && !inProduction(drop)&& drop.launch <= state.day &&
       !drop.lines.some(l=>l.reserved>0)) {
     const loss = sumBy(drop.lines, (l) => (l.qty - l.sold) * l.unit);
     o.spent += loss;
@@ -489,10 +475,12 @@ function brandDay(ctx) {
   for (const s of h.social)
     if (d - s.last > 3) s.engagement = Math.max(6, s.engagement - 1);
   h.heat = Math.max(0, h.heat - 3);
+  produce(ctx);
   brandTeamDay(b,f,d);
   brandCampaignDay(b, f);
   const market=brandMarketCapacity(b,d);
-  const live = h.drops.filter((x) => !x.end && d >= x.launch);
+  const live = h.drops.filter((x) => !x.end&&!x.funding && d >= x.launch);
+ const accepting=h.drops.filter(x=>x.paidPreorders&&!x.end&&d<x.launch).length;
   const baseCapacity=Math.floor(staff(1)*28)*(1+o.store)*(h.commercialDirector?1.18:1);
   const stores=(h.retail||[]).filter(r=>r.open);
   const retailCapacity=sumBy(stores,r=>brandStoreTypes[r.kind][3]);
@@ -508,18 +496,7 @@ function brandDay(ctx) {
         120,
       );
       if (drop.mode === 3 && drop.paidPreorders) {
-        // Advance payments are liabilities, not earned revenue. Respect stock and price.
-        for (const line of drop.lines) {
-          const item=h.products[line.sku];
-          const wanted=Math.floor(garmentDemand(b,{...item,quality:line.quality},line.price)*0.12/
-            Math.max(1,h.drops.filter(x=>!x.end&&x.mode===3&&d<x.launch).length*drop.lines.length));
-          const n=Math.max(0,Math.min(line.qty-line.sold-(line.reserved||0),wanted));
-          line.reserved=(line.reserved||0)+n;
-          const paid=n*line.price;
-          drop.preReceived+=paid;
-          f.principal+=paid;
-        }
-        drop.pre=sumBy(drop.lines,l=>l.reserved||0);
+        marketLeft=collectOrders(b,drop,f,marketLeft,accepting);
       } else if (drop.mode === 3)
         drop.pre = Math.min(
           sumBy(drop.lines, (x) => x.qty),
@@ -551,11 +528,11 @@ function brandDay(ctx) {
         ),
       );
       const privateSale = drop.mode === 1 && age < 2;
-      const paidOrders=drop.paidPreorders?Math.min(capacity,line.reserved||0):0;
+      const paidOrders=drop.paidPreorders?Math.min(capacity,line.reserved||0,Math.max(0,made(line)-line.sold)):0;
       const orders = paidOrders+Math.min(
         capacity-paidOrders,
         marketLeft,
-        line.qty-line.sold-(line.reserved||0),
+        Math.max(0,made(line)-line.sold-(line.reserved||0)),
         target,
         privateSale ? (drop.earlyLeft ?? activeFans(h)) : Infinity,
       );
@@ -576,8 +553,9 @@ function brandDay(ctx) {
         cost = orders * (190 + drop.channel * 95) + ret * 120;
       if(paidOrders) {
         line.reserved-=paidOrders;
-        f.principal-=paidOrders*line.price;
-        drop.preRefunded+=paidReturns*line.price;
+        f.principal-=paidOrders*paidUnit(line);
+        if(drop.applied!=null)drop.applied+=(paidOrders-paidReturns)*paidUnit(line);
+        drop.preRefunded+=paidReturns*paidUnit(line);
         drop.preFulfilled+=paidOrders-paidReturns;
       }
       line.sold += sold;
@@ -902,12 +880,12 @@ function brandDesk(b) {
             (state.businesses.some((x) => x.type === "factory" && x.op)
               ? '<label><input type="checkbox" id="internal"> Своя свободная фабрика · 550 ₽ за единицу из её ткани</label>'
               : "") +
-            choice("production", "Производственный подрядчик", productionOptions.map(x => x[0] + " · до " + x[3] + " шт./модель")) +
+            choice("production", "Производственный подрядчик", productionOptions.map(x => x[0] + " · от "+supplierMinimum[productionOptions.indexOf(x)]+" за заказ · до " + x[3] + " шт./модель")) +
             note("Большой заказ можно разместить на крупной фабрике или сети подрядчиков. Скорость оплачивается повышенной себестоимостью. Для своей фабрики выбери небольшой цех.") +
-            choice("mode", "Механика", releases) +
+            field("slot","Начать не раньше дня · 0 = ближайший слот",0)+choice("mode", "Механика", releases) +preorderControls()+
             choice("collab","Партнёр (только для коллаборации)",brandCollabs.map(p=>p[0]+" · "+money(p[1]))) +
             note(
-              "Ранний доступ на два дня только для активных поклонников. Предзаказ принимает 100% оплаты до релиза; при отгрузке выручка признаётся один раз, возвраты оплачиваются автоматически. Коллаборация увеличивает охват релиза; стоимость зависит от партнёра. У постоянной коллекции спрос не затухает.",
+              "Ранний доступ на два дня только для активных поклонников. Авансы становятся выручкой при отгрузке. Отмены возвращают оплату. Коллаборация увеличивает охват релиза; стоимость зависит от партнёра. У постоянной коллекции спрос не затухает.",
             ) +
             choice(
               "channelBrand",
@@ -1058,7 +1036,7 @@ Object.assign(industries.fashion, {
   assets: (o) =>
     o.house
       ? sumBy(o.house.drops, (x) =>
-          x.end ? 0 : sumBy(x.lines, (l) => (l.qty - l.sold) * l.unit),
+          x.end||x.funding ? 0 : sumBy(x.lines, (l) => (l.qty - l.sold) * l.unit),
         )-brandPreorderDebt(o.house)
       : o.value,
 });

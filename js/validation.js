@@ -133,6 +133,7 @@ function checkRegisters(b, list) {
   }
   if (o.house) {
     const h = o.house;
+    checkProduction(h,ok,nat);
     if(h.smm!=null)ok(typeof h.smm.enabled==="boolean"&&[0,1,2].includes(h.smm.tier)&&[0,1,2].includes(h.smm.focus)&&[h.smm.spent,h.smm.gained,h.smm.posts].every(nat));
     if(h.ambassadors!=null)ok(rows(h.ambassadors,x=>brandAmbassadors[x.kind]&&[0,1,2].includes(x.channel)&&[x.remaining,x.spent,x.gained].every(nat)&&x.remaining<=brandAmbassadors[x.kind][3]));
     if(h.markets!=null)ok(Array.isArray(h.markets)&&h.markets.every(i=>[1,2,3].includes(i))&&new Set(h.markets).size===h.markets.length);

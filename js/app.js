@@ -129,17 +129,12 @@ document.addEventListener("click", (e) => {
     );
   if (a === "do" && arg === "plan" && b?.type === "fashion") {
     const v = formValues(),
-      price = studioAction(b, "quote", v);
+      price = studioAction(b, "estimate", v);
     if (price === false)
       return toast("Проверь имя, тираж, срок пошива, материал и образцы", true);
     return confirmAction(
       "Запуск · " + v.collection,
-      "Сейчас будет списано " +
-        money(price) +
-        " за производство и рекламу. Продажи начнутся в день " +
-        (v.launch === 0 ? state.day + Math.max(...b.op.house.products.flatMap((item, i) =>
-          v["pick" + i] ? [brandLead(item, v["qty" + i], v.production ?? 0)] : [])) : v.launch) +
-        ". Остатки останутся на складе."+(v.mode===3?" Предоплаты поступят до релиза; выручка будет признана при отгрузке.":""),
+      productionSummary(b,v,price),
       () => {
         const msg = reportAction(b, "plan", v);
         if (msg) finish(msg);
