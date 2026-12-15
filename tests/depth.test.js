@@ -141,3 +141,16 @@ test("existing aggregate trips get stable truck assignments", () => {
     r("o.order=0;o.trucks[1].mileage=60;!act('dispatch2')&&act('maintain2')"),
   );
 });
+test("platform warehouse changes capacity and fixed costs", () => {
+  const r = setup("platform");
+  assert.ok(
+    r(
+      "['code','center','sellers','buyers'].every(act);day();o.warehouses[0].today<=900&&act('shift0')",
+    ),
+  );
+  assert.ok(
+    r(
+      "day();o.warehouses[0].expense===71000&&b.last.revenue===b.last.commission+b.last.serviceFees",
+    ),
+  );
+});

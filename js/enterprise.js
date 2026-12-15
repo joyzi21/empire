@@ -418,6 +418,16 @@ industries.logistics = {
     o.order = 0;
   },
 };
+function fulfillmentSites(o) {
+  return (
+    o.warehouses ||
+    Array.from({ length: o.centers }, () => ({
+      shifts: 1,
+      orders: 0,
+      expense: 0,
+    }))
+  );
+}
 industries.platform = {
   hint: "Привлеки обе стороны рынка. Высокая комиссия отпугивает магазины. GMV показывает сумму заказов, платформа оставляет комиссию и плату за сервисы.",
   roles: [
@@ -463,9 +473,29 @@ industries.platform = {
       "center",
       "Фулфилмент-центр",
       6000000,
-      o.centers < 2 * b.level,
-      () => o.centers++,
+      o.centers < o.team[2] * 3,
+      () => {
+        o.warehouses = fulfillmentSites(o);
+        o.warehouses.push({ shifts: 1, orders: 0, expense: 0 });
+        o.centers++;
+      },
       "asset",
+    );
+    fulfillmentSites(o).forEach((x, i) =>
+      add(
+        "shift" + i,
+        (x.shifts === 1 ? "Две смены · +15 000 ₽/д." : "Оставить одну смену") +
+          " · склад №" +
+          (i + 1),
+        0,
+        true,
+        () => {
+          o.warehouses = fulfillmentSites(o);
+          o.warehouses[i].shifts = 3 - x.shifts;
+        },
+        "none",
+        "Складские смены",
+      ),
     );
     add(
       "delivery",
@@ -502,12 +532,24 @@ industries.platform = {
       commission = Math.round((orders - refunds) * 2500 * rate);
     const subs = o.ads ? monthToDay(Math.min(o.merchants, orders) * 1000) : 0,
       ads = o.ads === 2 ? orders * 60 : 0;
-    const fulfillment =
-      orders *
-      Math.max(
-        65,
-        130 - o.network * 18 - o.centers * 25 - (o.services.pickup ? 30 : 0),
-      );
+    o.warehouses = fulfillmentSites(o);
+    let left = orders,
+      saving = 0;
+    for (const depot of o.warehouses) {
+      depot.today = Math.min(left, 900 * depot.shifts);
+      left -= depot.today;
+      depot.orders += depot.today;
+      depot.fixed = 28000 + (depot.shifts - 1) * 15000;
+      depot.expense += depot.fixed;
+      saving += depot.today * 40;
+    }
+    const fulfillment = Math.max(
+      orders * 50,
+      orders * (130 - o.network * 18 - (o.services.pickup ? 30 : 0)) - saving,
+    );
+    f.gmv = gmv;
+    f.commission = commission;
+    f.serviceFees = subs + ads;
     const payment = gmv * 0.019,
       loss = gmv * (o.fraud ? 0.003 : 0.012);
     f.revenue = commission + subs + ads;
@@ -516,7 +558,7 @@ industries.platform = {
     f.fixed +=
       o.fraud * 14000 +
       o.customers * 1.4 +
-      o.centers * 28000 +
+      sumBy(o.warehouses, (x) => x.fixed) +
       o.network * 19000;
     const buyers = o.customers,
       merchants = o.merchants;
@@ -545,7 +587,8 @@ industries.platform = {
       GMV: money(gmv),
       Комиссия: money(commission),
       "Подписки и реклама": money(subs + ads),
-      "Take rate": pct(f.revenue / (gmv || 1)),
+      "Заказов у подрядчиков": left,
+      "Доля выручки в обороте": pct(f.revenue / (gmv || 1)),
       Фулфилмент: money(fulfillment),
       Эквайринг: money(payment),
       Удержание: pct(retention),
