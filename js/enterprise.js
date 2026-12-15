@@ -207,6 +207,31 @@ industries.it = {
     o.marketing = 0;
   },
 };
+function truckList(o) {
+  const trucks =
+    o.trucks ||
+    Array.from({ length: o.fleet + o.leases }, (_, i) => ({
+      id: i + 1,
+      lease: i >= o.fleet,
+      mileage: 0,
+    }));
+  return trucks;
+}
+function ensureTrucks(o) {
+  if (o.trucks) return;
+  o.trucks = truckList(o);
+  o.serial = o.trucks.length;
+  let i = 0;
+  for (const r of o.runs) {
+    r.ids = o.trucks.slice(i, i + r.count).map((t) => t.id);
+    i += r.count;
+  }
+}
+function addTruck(o, lease) {
+  ensureTrucks(o);
+  o.trucks.push({ id: ++o.serial, lease, mileage: 0 });
+  o[lease ? "leases" : "fleet"]++;
+}
 industries.logistics = {
   hint: "Купи или арендуй машину и возьми рейс. Дальние рейсы занимают несколько дней. Обратная загрузка сокращает порожний пробег, страхование ограничивает убыток.",
   roles: [
@@ -238,22 +263,25 @@ industries.logistics = {
       "Купить грузовик",
       3700000,
       o.fleet < 6 * b.level,
-      () => o.fleet++,
+      () => addTruck(o, false),
       "asset",
     );
-    add(
-      "lease",
-      "Лизинг · 26 000 ₽/д.",
-      150000,
-      o.leases < 4 * b.level,
-      () => o.leases++,
+    add("lease", "Лизинг · 26 000 ₽/д.", 150000, o.leases < 4 * b.level, () =>
+      addTruck(o, true),
     );
     add(
       "return",
       "Вернуть лизинг",
       0,
-      o.leases && !o.runs.length,
-      () => o.leases--,
+      o.leases && !o.runs.length && !o.order,
+      () => {
+        ensureTrucks(o);
+        o.leases--;
+        o.trucks.splice(
+          o.trucks.findIndex((x) => x.lease),
+          1,
+        );
+      },
     );
     add(
       "hub",
@@ -263,6 +291,40 @@ industries.logistics = {
       () => o.hubs++,
       "asset",
     );
+    for (const t of truckList(o)) {
+      const free = !o.runs.some((x) => x.ids?.includes(t.id));
+      const group =
+        "Машина №" +
+        t.id +
+        (t.lease ? " · лизинг" : "") +
+        " · " +
+        t.mileage +
+        " из 60 дней до ТО";
+      add(
+        "dispatch" + t.id,
+        "Назначить на маршрут",
+        0,
+        free && !o.order && t.mileage < 60 && (o.route < 2 || o.hubs),
+        () => {
+          o.order = 1;
+          o.assigned = t.id;
+        },
+        "none",
+        group,
+      );
+      add(
+        "maintain" + t.id,
+        "ТО и сброс пробега",
+        95000,
+        free && t.mileage > 0,
+        () => {
+          ensureTrucks(o);
+          o.trucks.find((x) => x.id === t.id).mileage = 0;
+        },
+        "expense",
+        group,
+      );
+    }
     add(
       "route",
       "Подписать заявку",
@@ -272,6 +334,7 @@ industries.logistics = {
     );
   },
   day({ o, f, d, staff, demand, roll }) {
+    ensureTrucks(o);
     let damage = 0;
     o.runs = o.runs.filter((r, i) => {
       if (r.end > d) return true;
@@ -294,12 +357,24 @@ industries.logistics = {
     const offers = Math.round(
       2.5 * demand * (1 + 0.25 * o.hubs) * (1 - (tar - 1) * 2),
     );
+    const available = o.trucks.filter(
+      (t) => !o.runs.some((r) => r.ids.includes(t.id)),
+    );
+    if (o.manager)
+      for (const t of available)
+        if (t.mileage >= 55) {
+          t.mileage = 0;
+          damage += 95000;
+        }
+    const ready = available.filter(
+      (t) => t.mileage < 60 && (!o.assigned || o.assigned === t.id),
+    );
     const count =
       (o.order || o.manager) && (route < 2 || o.hubs)
         ? Math.max(
             0,
             Math.min(
-              total - busy,
+              ready.length,
               Math.floor(staff(0) - busy + 0.4),
               Math.floor(staff(1) * 5),
               offers,
@@ -310,8 +385,20 @@ industries.logistics = {
     const pay = Math.round(
       count * [151000, 445000, 940000][route] * tar * (loaded ? 1.35 : 1),
     );
-    if (count)
-      o.runs.push({ end: d + days, count, pay, insured: !!o.insurance });
+    if (count) {
+      const selected = ready.slice(0, count);
+      for (const t of selected) t.mileage += days;
+      o.runs.push({
+        end: d + days,
+        count,
+        pay,
+        insured: !!o.insurance,
+        route,
+        ids: selected.map((t) => t.id),
+      });
+    } else if (o.order)
+      f.incident = "Рейс не состоялся. Проверь спрос, водителей и ТО.";
+    o.assigned = 0;
     const fuel = count * days * (30000 + route * 8000);
     f.cost = fuel + damage + count * (o.insurance * 15500 + o.back * 9500);
     f.fixed += total * 6500 + o.leases * 26000 + o.hubs * 15000;

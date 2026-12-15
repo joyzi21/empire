@@ -130,3 +130,14 @@ test("two factory orders keep separate fabric cost", () => {
     ),
   );
 });
+test("existing aggregate trips get stable truck assignments", () => {
+  const r = setup("logistics");
+  assert.ok(
+    r(
+      "o.fleet=2;o.runs=[{end:8,count:1,pay:12000}];day();!act('dispatch1')&&act('dispatch2')&&o.trucks.length===2",
+    ),
+  );
+  assert.ok(
+    r("o.order=0;o.trucks[1].mileage=60;!act('dispatch2')&&act('maintain2')"),
+  );
+});
