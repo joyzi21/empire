@@ -52,3 +52,31 @@ test("the business cycle is reproducible and demand responds to it", () => {
     ),
   );
 });
+test("intercompany funding cancels on consolidation and does not create external revenue", () => {
+  const r = game();
+  r(
+    `const b=makeBusiness("pickup",1,1e6),bank=makeBusiness("bank",2,4e8);state.businesses=[b,bank];bank.op.licensed=1;b.age=5;b.reputation=60;const before=groupBalance()`,
+  );
+  assert.ok(r('deal(b,"loan2")&&b.op.debt===bank.op.receivable'));
+  assert.ok(
+    r(
+      "const after=groupBalance();after.cash===before.cash&&after.assets===before.assets&&after.liabilities===before.liabilities&&!after.revenue&&deal(b,'repay')",
+    ),
+  );
+});
+test("due diligence settles a prior period separately and respects the exit floor", () => {
+  const r = game();
+  assert.ok(
+    r(
+      "state.day=83;state.cash=1e12;const before=JSON.stringify(state), offers=companyOffers();offers.every(o=>o.history.length===10&&o.price>companyBid(o.b))&&offers.some(o=>o.distressed)&&JSON.stringify(state)===before",
+    ),
+  );
+  for (const key of r("offers.map(o=>o.key)"))
+    assert.ok(
+      r(
+        `(()=>{const o=offers.find(o=>o.key==="${key}");return companyBuy(o.key,o.price)&&!state.businesses.at(-1).total})()`,
+      ),
+      key,
+    );
+  assert.ok(r("advance(true);decodeSave(JSON.stringify(state))"));
+});

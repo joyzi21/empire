@@ -207,6 +207,13 @@ document.addEventListener("click", (e) => {
       return toast("Проверь сумму и доступный баланс", true);
     return finish("Перевод выполнен");
   }
+  if (a === "allocate" || a === "dividend") {
+    const firm = state.businesses.find((x) => x.id === Number(arg)),
+      n = amount("#move" + arg);
+    if (!ownerMove(firm, a === "allocate" ? n : -n))
+      return toast("Проверь сумму и доступные средства", true);
+    return finish("Перевод выполнен");
+  }
   if (a === "go") return go(arg);
   if (a === "filter") {
     filter = arg;
@@ -215,10 +222,8 @@ document.addEventListener("click", (e) => {
   if (a === "detail") return openDetail(arg);
   if (a === "start") {
     const c = cat(arg);
-    return confirmAction(
-      "Открыть " + c.name + "?",
-      `Инвестиции: ${money(openingCost(c))}. Требуется дополнительный резерв ${money(openingReserve(c))}. Доход зависит от управления.`,
-      () => startBusiness(arg),
+    return confirmAction("Открыть " + c.name + "?", openingGuide(c), () =>
+      startBusiness(arg),
     );
   }
   if (a === "job") {
@@ -385,6 +390,7 @@ window.addEventListener("hashchange", () => {
       "profile",
       "work",
       "calendar",
+      "holding",
     ].includes(h) &&
     screen !== h
   ) {
@@ -424,6 +430,7 @@ if (
     "profile",
     "work",
     "calendar",
+    "holding",
   ].includes(h)
 )
   screen = h;
@@ -432,6 +439,14 @@ save();
 if (window.Telegram?.WebApp) {
   window.Telegram.WebApp.ready();
   window.Telegram.WebApp.expand();
+  const tg = window.Telegram.WebApp;
+  if (!tg.isVersionAtLeast || tg.isVersionAtLeast("6.1"))
+    tg.BackButton?.onClick?.(goBack);
+  new MutationObserver(syncBack).observe($("#modal"), {
+    attributes: true,
+    attributeFilter: ["open"],
+  });
+  syncBack();
 }
 
 function inspectPlot(plot, index) {

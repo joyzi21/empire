@@ -180,7 +180,7 @@ function businesses() {
       "Бизнес",
       "Открой компанию и управляй её операционной прибылью.",
     ) +
-    `<div class="panel"><h3>Готовый бизнес</h3><p>Приобретай действующие компании и собирай холдинг.</p>${btn("На рынок компаний", "go:market", "secondary")}</div>` +
+    `<div class="panel"><h3>Готовый бизнес</h3><p>Приобретай действующие компании и собирай холдинг.</p>${buttons(btn("Холдинг","go:holding")+btn("На рынок компаний", "go:market", "secondary"))}</div>` +
     (state.businesses.length
       ? section("Мои компании") +
         `<div class="panel">${state.businesses.map(businessRow).join("")}</div>`

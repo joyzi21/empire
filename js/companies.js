@@ -217,17 +217,40 @@ function companyOffer(type, index) {
       used: 30,
     }));
   }
-  const earnings = companyEarnings(b),
+  if (b.op && r(15) < 0.23) {
+    b.op.wear = 76;
+    b.account = Math.floor(b.account * 0.18);
+  }
+  const history = listingHistory(b, period);
+  const distressed =
+    b.closed ||
+    b.account < 0 ||
+    b.op?.wear > 70 ||
+    (history.length && sumBy(history, (x) => x.profit) < 0);
+  const earnings = history.length
+      ? {
+          profit: Math.round(sumBy(history, (x) => x.profit) / history.length),
+          basis: "До выставления · среднее за день",
+        }
+      : companyEarnings(b),
     assets = companyAssets(b),
     value = companyValue(b, earnings),
-    price = Math.ceil(b.account + value * (1.08 + r(13) * 0.14));
+    price = Math.max(
+      1,
+      companyBid(b) + 1,
+      Math.ceil(b.account + value * (distressed ? 0.9 : 1.08 + r(13) * 0.14)),
+    );
   return {
+    history,
+    distressed,
     key: period + "-" + type,
     b,
     earnings,
     assets,
     price,
-    reason: companyReasons[Math.floor(r(14) * companyReasons.length)],
+    reason: distressed
+      ? "Требуется реструктуризация"
+      : companyReasons[Math.floor(r(14) * companyReasons.length)],
   };
 }
 function companyOffers() {
@@ -332,4 +355,68 @@ function askCompanySale(b) {
 }
 function marketTabs() {
   return `<div class="tabs" style="margin-bottom:16px">${btn("Готовые компании", "market-tab:companies", marketMode === "companies" ? "primary" : "secondary")}${btn("Товары и поставщики", "market-tab:goods", marketMode === "goods" ? "primary" : "secondary")}</div>`;
+}
+
+// Settle the prior listing window in isolation. Never seed the owner's history.
+function listingHistory(b, period) {
+  if (!period) return [];
+  const player = state;
+  try {
+    state = {
+      ...initial(),
+      businesses: [b],
+      day: period * COMPANY_REFRESH - COMPANY_REFRESH + 1,
+      seed: player.seed || 0,
+    };
+    for (let i = 0; i < COMPANY_REFRESH; i++) advance(true);
+    const rows = b.financeHistory;
+    b.financeHistory = [];
+    b.results = [];
+    b.total = 0;
+    b.last = null;
+    b.cashJournal = [];
+    delete b.cashDay;
+    return rows;
+  } finally {
+    state = player;
+  }
+}
+function diligence(o) {
+  const b = o.b,
+    p = financialPosition(b),
+    net = o.history.length
+      ? sumBy(o.history, (x) => x.profit) / o.history.length
+      : forecast(b).profit;
+  const roles = b.agency
+    ? sumBy(Object.values(b.agency.team), (x) => x)
+    : b.type === "pickup"
+      ? sumBy(b.op.locations || [], (x) => x.staff)
+      : b.staff;
+  return (
+    '<details class="audit"><summary>Проверить компанию</summary>' +
+    line("Персонал", roles) +
+    line("Товарные запасы", money(p.inventory)) +
+    line("Обязательства", money(p.liabilities)) +
+    line(
+      "Контракты и заказы",
+      (b.agency?.contracts.length || 0) +
+        (b.op?.runs?.length || 0) +
+        Number(!!b.op?.order),
+    ) +
+    line(
+      "Окупаемость при таком результате",
+      net > 0 ? Math.ceil(o.price / net) + " дн." : "Нет прибыли",
+    ) +
+    note(
+      o.distressed
+        ? "Риск остановки. Пополни оборотные средства, проверь износ и сократи убыточные операции."
+        : industries[b.type]?.hint ||
+            "Проверь текущие заказы и стоимость команды.",
+    ) +
+    (o.history.length
+      ? reportChart(o.history, "revenue", "Выручка до выставления", "#e4bd79") +
+        reportChart(o.history, "profit", "Прибыль до выставления", "#72d6a5")
+      : note("Ещё нет закрытого периода. Окупаемость по прогнозу.")) +
+    "</details>"
+  );
 }

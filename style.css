@@ -1486,3 +1486,21 @@ dialog .row {
 .plot-cursor { display:grid; gap:0; color:var(--gold); font-variant-numeric:tabular-nums; }
 .plot-cursor input[type="range"] { padding:0; accent-color:#dbc084; width:100%; min-height:40px; }
 .book-plot svg { cursor:crosshair; touch-action:pan-y; }
+
+.org,.org ul { list-style:none; padding-left:14px; border-left:1px solid #816943; }
+.org li { position:relative; }
+.org li::before { content:""; position:absolute; top:24px; left:-15px; width:10px; height:1px; background:var(--gold); }
+.branch { border-bottom:1px solid var(--line); padding-block:6px; }
+.branch summary, .audit summary, .event-link { min-height:46px; padding:11px 0; cursor:pointer; color:var(--gold); }
+.branch summary strong { display:block; font-size:17px; font-variant-numeric:tabular-nums; }
+.event-link { display:grid; gap:4px; background:none; text-align:left; width:100%; color:var(--text); border-radius:0; border-bottom:1px solid var(--line); }
+.event-link small { color:var(--gold); }
+.event-link:hover { background:var(--panel2); }
+@media(max-width:760px) {
+  body { padding-top:max(env(safe-area-inset-top),var(--tg-content-safe-area-inset-top,0px)); padding-bottom:var(--tg-content-safe-area-inset-bottom,0px); }
+  .mobile-nav { padding-bottom:max(5px,env(safe-area-inset-bottom),var(--tg-content-safe-area-inset-bottom,0px)); }
+  #view :is(button,input:not([type=checkbox]),select,summary) { min-height:44px; }
+  input:not([type=checkbox]),select { font-size:16px; }
+  dialog { max-height:80dvh; overflow-y:auto; overscroll-behavior:contain; }
+  .mobile-nav .nav-button { font-size:10px; }
+}

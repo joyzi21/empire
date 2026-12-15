@@ -36,7 +36,7 @@ function market() {
       )
       .join(
         "",
-      )}${btn(companySort === "price" ? "Сортировка: цена" : "Сортировка: прибыль", "market-sort", "secondary")}</div><div class="grid three">${offers.map((o) => `<div class="tile"><div class="tile-top">${tileIcon(cat(o.b.type).icon)}<span class="tag ${o.earnings.profit > 0 ? "good" : ""}">${o.earnings.profit > 0 ? "Положительный прогноз" : "Требует внимания"}</span></div><h3>${esc(o.b.name)}</h3><p>${esc(o.reason)} · уровень ${o.b.level}</p>${line("Репутация", o.b.reputation + "/100")}${line("Возраст бизнеса", o.b.age + " дн.")}${line("На счёте", money(o.b.account))}${line("Активы (оценка)", money(o.assets))}${line(o.earnings.basis, signed(o.earnings.profit), o.earnings.profit >= 0 ? "positive" : "negative")}<div class="cost">${money(o.price)}</div>${btn("Купить компанию", "market-buy:" + o.key, "primary", o.price > state.cash)}</div>`).join("") || '<div class="panel">Нет подходящих предложений. Измени фильтр или дождись обновления рынка.</div>'}</div><p class="muted">Прогноз рассчитан игровым движком на следующий день, а не выдуманной историей доходов. Прибыль не гарантирована. Цена включает средства на счёте и активы. После сделки предприятие управляется обычным способом.</p>` +
+      )}${btn(companySort === "price" ? "Сортировка: цена" : "Сортировка: прибыль", "market-sort", "secondary")}</div><div class="grid three">${offers.map((o) => `<div class="tile"><div class="tile-top">${tileIcon(cat(o.b.type).icon)}<span class="tag ${o.earnings.profit > 0 ? "good" : ""}">${o.earnings.profit > 0 ? "Положительный результат" : "Требует внимания"}</span></div><h3>${esc(o.b.name)}</h3><p>${esc(o.reason)} · уровень ${o.b.level}</p>${line("Репутация", o.b.reputation + "/100")}${line("Возраст бизнеса", o.b.age + " дн.")}${line("На счёте", money(o.b.account))}${line("Активы (оценка)", money(o.assets))}${line(o.earnings.basis, signed(o.earnings.profit), o.earnings.profit >= 0 ? "positive" : "negative")}<div class="cost">${money(o.price)}</div>${diligence(o)}${btn("Купить компанию", "market-buy:" + o.key, "primary", o.price > state.cash)}</div>`).join("") || '<div class="panel">Нет подходящих предложений. Измени фильтр или дождись обновления рынка.</div>'}</div><p class="muted">После первого обновления доступны итоги прошлого периода, рассчитанные в отдельной симуляции до выставления компании. Прибыль не гарантирована. Цена включает средства на счёте и активы. После сделки предприятие управляется обычным способом.</p>` +
     section("Продажа моих предприятий") +
     `<div class="panel">${
       state.businesses
@@ -481,6 +481,7 @@ function agenda() {
       "Календарь",
       "Игровой год — 100 дней. Спрос повышается с пятницы по воскресенье.",
     ) +
+    alertPanel()+
     '<ol class="agenda-days">' +
     days.join("") +
     "</ol>" +
@@ -511,11 +512,12 @@ function updateClock() {
   );
 }
 function render() {
+  syncBack();
   paintSaveNotice();
   const nav = navs
     .map(
       ([s, t, i]) =>
-        `<button class="nav-button ${screen === s || (s === "business" && screen === "detail") || (s === "home" && screen === "work") ? "active" : ""}" ${screen === s ? ' aria-current="page"' : ""} data-action="go:${s}">${icon(i)}<span>${t}</span></button>`,
+        `<button class="nav-button ${screen === s || (s === "business" && ["holding","detail"].includes(screen)) || (s === "home" && screen === "work") ? "active" : ""}" ${screen === s ? ' aria-current="page"' : ""} data-action="go:${s}">${icon(i)}<span>${t}</span></button>`,
     )
     .join("");
   $("#desktopNav").innerHTML = nav;
@@ -524,6 +526,7 @@ function render() {
     {
       home,
       business: businesses,
+      holding: portfolio,
       detail,
       market,
       work,
