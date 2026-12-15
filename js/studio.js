@@ -1,0 +1,667 @@
+"use strict";
+const positioning = [
+  ["Андеграунд", 1.1, 1.02, 0.9, 1.4],
+  ["Премиум", 1.6, 1.32, 0.65, 1.2],
+  ["Доступная одежда", 0.85, 0.83, 1.35, 0.9],
+  ["Эксперимент", 1.42, 1.2, 0.7, 1.6],
+  ["Масс-маркет", 0.72, 0.7, 1.6, 0.65],
+];
+const garments = [
+  ["Футболка", 700, 2600],
+  ["Худи", 1600, 5600],
+  ["Худи на молнии", 1900, 6400],
+  ["Куртка", 3400, 11900],
+  ["Джинсы", 1800, 6100],
+  ["Шорты", 950, 3200],
+  ["Аксессуары", 340, 1400],
+];
+const media = ["Кадр", "Кружок", "Двор"],
+  campaigns = [
+    ["Пост", 250, 8],
+    ["Фотосессия", 2200, 28],
+    ["Ролик", 4800, 62],
+    ["Блогер", 11000, 120],
+    ["Тизер", 600, 14],
+    ["Встреча", 3200, 33],
+    ["Редакционная съёмка", 7200, 70],
+  ];
+const releases = [
+  "Открытый",
+  "Ранний доступ",
+  "Лимитированный",
+  "Предзаказ",
+  "Повторный тираж",
+  "Коллаборация",
+  "Постоянная коллекция",
+];
+const brandSteps = [
+  "Независимый основатель",
+  "Молодая марка",
+  "Устойчивый бренд",
+  "Национальная сеть",
+  "Международная дистрибуция",
+];
+const oldFashion = { ...industries.fashion };
+function activeFans(h) {
+  return sumBy(h.social, (s) => Math.round((s.followers * s.engagement) / 100));
+}
+function garmentDemand(b, p, price) {
+  const o = b.op,
+    h = o.house;
+  const fit =
+    1 +
+    0.14 * (p.kind === h.specialty) +
+    0.1 * (p.concept === h.visual) +
+    0.08 * (h.target === p.concept);
+  return (
+    (activeFans(h) * 0.13 + o.loyal * 0.035) *
+    fit *
+    positioning[h.position][3] *
+    (p.quality / 75) *
+    marketWillingness(price, p.reference) *
+    (1 + h.heat / 150)
+  );
+}
+function studioAction(b, id, v) {
+  const o = b.op,
+    h = o.house;
+  if (!h) {
+    if (
+      id !== "create" ||
+      !v.brandName ||
+      !validInt(v.seedMoney, 0, state.cash) ||
+      !validInt(v.position, 0, 4) ||
+      !validInt(v.specialty, 0, 6) ||
+      !validInt(v.visual, 0, 2) ||
+      !validInt(v.target, 0, 2) ||
+      b.closed
+    )
+      return false;
+    state.cash -= v.seedMoney;
+    businessChange(b, v.seedMoney, "Вклад основателя", "equity");
+    b.name = v.brandName;
+    o.house = {
+      position: v.position,
+      specialty: v.specialty,
+      visual: v.visual,
+      target: v.target,
+      products: [],
+      drops: [],
+      heat: o.hype,
+      awareness: 5,
+      social: media.map((_, i) => ({
+        followers: i ? 0 : o.audience,
+        engagement: i ? 15 : 26,
+        last: -10,
+      })),
+    };
+    return "Марка создана. Запусти первую кампанию";
+  }
+  const [action, index] = id.split("-"),
+    p = h.products[+index];
+  if (action === "media") {
+    const s = h.social[v.media],
+      plan = campaigns[index];
+    if (!plan || !s || s.last === state.day || !transact(b, plan[1], plan[0]))
+      return false;
+    const growth = Math.ceil(
+      plan[2] *
+        (1 + 0.15 * o.team[0] + o.skill * 0.08) *
+        (s.last === state.day - 1 ? 1.25 : 1) *
+        (h.target === v.media ? 1.3 : 1) *
+        (0.65 + b.reputation / 100) *
+        (1 + h.awareness / 150) *
+        positioning[h.position][4],
+    );
+    s.followers += growth;
+    s.last = state.day;
+    s.engagement = clamp(s.engagement + 3 + (+index === 5 ? 7 : 0), 5, 75);
+    h.heat = Math.min(120, h.heat + (+index === 4 ? 25 : 10));
+    h.awareness = Math.min(100, h.awareness + Math.ceil(growth / 30));
+    o.audience += growth;
+    h.pendingAds = (h.pendingAds || 0) + plan[1];
+    return "Новые подписчики · " + growth;
+  }
+  if (action === "design") {
+    const g = garments[v.kind];
+    if (
+      !v.pname ||
+      !g ||
+      !validInt(v.fabric, 0, 2) ||
+      !validInt(v.concept, 0, 2) ||
+      !transact(b, 1800, "Дизайн · " + v.pname)
+    )
+      return false;
+    h.products.push({
+      name: v.pname,
+      kind: v.kind,
+      fabric: v.fabric,
+      concept: v.concept,
+      development: 1800,
+      sample: 0,
+      quality: 0,
+      reference: Math.round(g[2] * positioning[h.position][1]),
+      unit: Math.round(
+        g[1] * positioning[h.position][2] * (1 + 0.24 * v.fabric),
+      ),
+    });
+    return "Эскиз добавлен. Закажи образец";
+  }
+  if (action === "sample" && p && p.quality < 95) {
+    const cost = p.sample ? 1100 : 2300;
+    if (!transact(b, cost, "Прототип · " + p.name)) return false;
+    p.sample += cost;
+    p.inspected = false;
+    p.quality = clamp(
+      p.quality
+        ? p.quality + 12
+        : 58 +
+            11 * p.fabric +
+            o.skill * 4 +
+            Math.floor(noise(state.day, +index + 1) * 13),
+      1,
+      98,
+    );
+    return "Проверь посадку и качество";
+  }
+  if (action === "check" && p && p.sample && !p.inspected) {
+    p.inspected = true;
+    return "Качество " + p.quality + "/100. Чем ниже оценка, тем выше возвраты";
+  }
+  if (action === "plan" || action === "quote") {
+    const factory =
+      v.internal &&
+      state.businesses.find(
+        (x) =>
+          x.type === "factory" &&
+          x.op?.pattern &&
+          !x.closed &&
+          !x.op.order &&
+          x.supplyDay !== state.day &&
+          x.op.team.every(Boolean),
+      );
+    if (v.internal && !factory) return false;
+    const lines = [];
+    for (const [i, item] of h.products.entries())
+      if (v["pick" + i]) {
+        const qty = v["qty" + i],
+          price = v["price" + i];
+        if (
+          !item.inspected ||
+          !validInt(qty, 1, 5000) ||
+          !validInt(price, 1, 1e6)
+        )
+          return false;
+        const unit = factory
+          ? 550
+          : Math.round(
+              item.unit *
+                (1 - o.deal * 0.06) *
+                (o.studio ? 0.7 : 1) *
+                (qty >= 100 ? 0.87 : 1),
+            );
+        lines.push({
+          sku: i,
+          qty,
+          price,
+          unit,
+          sold: 0,
+          quality: item.quality,
+          returns: 0,
+          lead: 2 + Math.floor(qty / 70) + item.fabric,
+        });
+      }
+    if (
+      !lines.length ||
+      !v.collection ||
+      !validInt(
+        v.launch,
+        state.day + Math.max(...lines.map((x) => x.lead)),
+        state.day + 365,
+      ) ||
+      !validInt(v.budget) ||
+      !validInt(v.mode, 0, 6) ||
+      !validInt(v.channelBrand, 0, Math.min(3, o.store + 1))
+    )
+      return false;
+    const cost = sumBy(lines, (x) => x.qty * x.unit),
+      ad = v.budget + (v.mode === 5 ? 8500 : 0);
+    const units = sumBy(lines, (x) => x.qty);
+    if (factory && factory.op.fabric < units) return false;
+    if (action === "quote") return cost + ad;
+    if (cost + ad > b.account || b.closed) return false;
+    if (factory) {
+      factory.op.fabric -= units;
+      factory.supplyDay = state.day;
+      o.internalDay = state.day;
+      moveInternal(b, factory, cost, "Пошив коллекции");
+    } else if (!transact(b, cost, "Пошив · " + v.collection, "stock"))
+      return false;
+    transact(b, ad, "Запуск · " + v.collection);
+    const development = sumBy(lines, (x) => {
+      const item = h.products[x.sku],
+        expense = item.development + item.sample - (item.assigned || 0);
+      item.assigned = item.development + item.sample;
+      return expense;
+    });
+    h.drops.push({
+      name: v.collection,
+      mode: v.mode,
+      launch: v.launch,
+      channel: v.channelBrand,
+      marketing: ad + (h.pendingAds || 0),
+      development,
+      production: cost,
+      lines,
+      day: state.day,
+      revenue: 0,
+      profit: -ad - development - (h.pendingAds || 0),
+      returns: 0,
+      newFans: 0,
+      newBuyers: 0,
+      rep: 0,
+      pre: 0,
+      anticipation: h.heat,
+    });
+    h.pendingAds = 0;
+    ui(b).tab = "archive";
+    return "Пошив оплачен. Релиз в день " + v.launch;
+  }
+  const drop = h.drops[+index];
+  if (action === "discount" && drop && !drop.end && !drop.discount) {
+    drop.discount = true;
+    return "Цены снижены на 30%";
+  }
+  if (action === "archive" && drop && !drop.end && drop.launch <= state.day) {
+    const loss = sumBy(drop.lines, (l) => (l.qty - l.sold) * l.unit);
+    o.spent += loss;
+    drop.profit -= loss;
+    drop.end = state.day;
+    return "Остатки списаны по себестоимости";
+  }
+  return false;
+}
+function brandDay(ctx) {
+  const { b, o, f, d, staff, roll, demand } = ctx,
+    h = o.house;
+  if (!h) return oldFashion.day(ctx);
+  for (const s of h.social)
+    if (d - s.last > 3) s.engagement = Math.max(6, s.engagement - 1);
+  h.heat = Math.max(0, h.heat - 3);
+  const live = h.drops.filter((x) => !x.end && d >= x.launch);
+  let capacity = Math.floor(staff(1) * 28) * (1 + o.store),
+    success = 0;
+  for (const drop of h.drops.filter((x) => !x.end)) {
+    if (d < drop.launch) {
+      drop.anticipation = clamp(
+        drop.anticipation + Math.round(h.heat / 20) - 2,
+        0,
+        120,
+      );
+      if (drop.mode === 3)
+        drop.pre = Math.min(
+          sumBy(drop.lines, (x) => x.qty),
+          drop.pre + Math.floor(activeFans(h) * 0.025),
+        );
+      continue;
+    }
+    const age = d - drop.launch;
+    const access = [1, 0.68, 1, 1, 0.9, 1.5, 0.8][drop.mode];
+    const promo =
+      1 + Math.log1p(drop.marketing / 3800) * 0.28 + drop.anticipation / 150;
+    const fade = drop.mode === 6 ? 1 : 1 / (1 + 0.24 * age);
+    let units = 0,
+      returns = 0;
+    for (const [i, line] of drop.lines.entries()) {
+      const p = h.products[line.sku],
+        price = Math.round(line.price * (drop.discount ? 0.7 : 1));
+      const base = garmentDemand(b, { ...p, quality: line.quality }, price);
+      const target = Math.max(
+        0,
+        Math.floor(
+          (base * demand * promo * fade * access * (1 + 0.24 * drop.channel)) /
+            Math.max(1, live.length * drop.lines.length) +
+            (drop.mode === 3 ? drop.pre : 0) +
+            roll(i + 93),
+        ),
+      );
+      const orders = Math.min(capacity, line.qty - line.sold, target);
+      capacity -= orders;
+      drop.pre = Math.max(0, drop.pre - orders);
+      const ret = Math.min(
+          orders,
+          Math.floor(
+            orders * (0.03 + (100 - line.quality) * 0.003) + roll(i + 243),
+          ),
+        ),
+        sold = orders - ret,
+        rev = price * sold,
+        cost = orders * (190 + drop.channel * 95) + ret * 120;
+      line.sold += sold;
+      line.returns += ret;
+      units += sold;
+      returns += ret;
+      drop.revenue += rev;
+      drop.profit += rev - cost - line.unit * sold;
+      f.inventory += sold * line.unit;
+      f.revenue += rev;
+      f.cost += cost;
+      f.volume += sold;
+    }
+    drop.returns += returns;
+    const buyers = Math.round(
+        units * (1 - Math.min(0.6, o.loyal / Math.max(1, o.audience))),
+      ),
+      fans = Math.round(units * (0.3 + h.awareness / 100));
+    drop.newBuyers += buyers;
+    drop.newFans += fans;
+    h.social[0].followers += fans;
+    o.audience += fans;
+    o.loyal = clamp(o.loyal + Math.floor(units * 0.4) - returns, 0, o.audience);
+    const change = returns > units * 0.3 ? -2 : units ? 1 : 0;
+    drop.rep += change;
+    success += change;
+    if (drop.lines.every((x) => x.qty === x.sold)) {
+      drop.end = d;
+      o.drops++;
+      h.awareness = Math.min(100, h.awareness + 4);
+    }
+  }
+  f.fixed += o.store * 2500 + o.studio * 7500;
+  const sold = sumBy(h.drops, (x) => sumBy(x.lines, (y) => y.sold));
+  b.level =
+    1 +
+    Number(sold >= 15 && o.audience >= 250) +
+    Number(sold >= 70 && o.drops >= 2 && o.loyal >= 10) +
+    Number(sold >= 300 && o.store >= 1 && o.drops >= 4 && b.reputation >= 55) +
+    Number(sold >= 1000 && o.store >= 2 && b.reputation >= 75 && o.drops >= 8);
+  f.metrics = {
+    Стадия: brandSteps[b.level - 1],
+    "Продано за день": f.volume,
+    "Постоянные клиенты": o.loyal,
+    "В продаже": live.length,
+  };
+  if (success < 0)
+    f.incident = "Возвраты ухудшают репутацию. Доработай образец.";
+}
+function brandDesk(b) {
+  const o = b.op,
+    h = o.house;
+  if (!h && (o.sample || o.batch || o.qty || o.pre)) return classicDetail(b);
+  return workbench(
+    b,
+    h
+      ? [
+          ["social", "Сообщество"],
+          ["design", "Дизайн"],
+          ["launch", "Релиз"],
+          ["archive", "Коллекции"],
+          ["staff", "Студия"],
+        ]
+      : [["create", "Запуск"]],
+    (tab) => {
+      if (!h)
+        return card(
+          "Первая коллекция начинается с идеи",
+          titleField("brandName", "Название марки") +
+            choice(
+              "position",
+              "Позиционирование",
+              positioning.map((x) => x[0] + " · цена ×" + x[1]),
+            ) +
+            choice("visual", "Визуальный язык", [
+              "Графика",
+              "Минимализм",
+              "Утилитарность",
+            ]) +
+            choice("target", "Аудитория", [
+              "Скейт-сцена",
+              "Коллекционеры",
+              "Городская молодёжь",
+            ]) +
+            choice(
+              "specialty",
+              "Специализация",
+              garments.map((x) => x[0]),
+              1,
+            ) +
+            field("seedMoney", "Дополнительно с личного счёта, ₽", 0) +
+            doBtn("Создать марку", "create"),
+        );
+      if (tab === "staff")
+        return (
+          card(
+            brandSteps[b.level - 1],
+            note(
+              "Для роста нужны продажи и сообщество. Первое достижение — 15 продаж и 250 подписчиков. Далее 70 продаж, 2 распроданных тиража и 10 постоянных клиентов. Для национальной сети нужен поп-ап и 300 продаж, для международной — флагман и 1 000 продаж.",
+            ),
+          ) +
+          commandGroup(b, (c) => ["shop", "studio", "terms"].includes(c.id)) +
+          teamDesk(b)
+        );
+      if (tab === "social")
+        return (
+          card(
+            positioning[h.position][0],
+            line("Подписчики", o.audience) +
+              line("Активные поклонники", activeFans(h)) +
+              line("Постоянные покупатели", o.loyal) +
+              line("Узнаваемость", h.awareness + " / 100") +
+              note(
+                "Активные поклонники читают публикации. Покупка зависит от цены, качества и совпадения стиля с аудиторией.",
+              ) +
+              media
+                .map((name, i) =>
+                  line(
+                    name,
+                    h.social[i].followers +
+                      " · читают " +
+                      h.social[i].engagement +
+                      "%",
+                  ),
+                )
+                .join(""),
+          ) +
+          card(
+            "Одна публикация на канал в день",
+            choice("media", "Канал", media) +
+              note(
+                "Регулярность поддерживает охват. Тизер увеличивает ожидание релиза, встреча повышает вовлечённость.",
+              ) +
+              buttons(
+                campaigns
+                  .map(([name, cost], i) =>
+                    doBtn(name + " · " + money(cost), "media-" + i),
+                  )
+                  .join(""),
+              ),
+          )
+        );
+      if (tab === "design")
+        return (
+          card(
+            "Эскиз",
+            titleField("pname", "Модель") +
+              choice(
+                "kind",
+                "Изделие",
+                garments.map((x) => x[0]),
+                h.specialty,
+              ) +
+              choice(
+                "concept",
+                "Дизайн",
+                ["Графика", "Минимализм", "Утилитарность"],
+                h.visual,
+              ) +
+              choice("fabric", "Материал", [
+                "Базовый",
+                "Плотный +24%",
+                "Премиум +48%",
+              ]) +
+              doBtn("Разработать · 1 800 ₽", "design"),
+          ) +
+          h.products
+            .map((x, i) =>
+              card(
+                x.name,
+                line(garments[x.kind][0], money(x.unit) + "/шт.") +
+                  line("Прототипы", money(x.sample)) +
+                  note(
+                    x.inspected
+                      ? "Качество " +
+                          x.quality +
+                          "/100 · спрос около " +
+                          Math.round(garmentDemand(b, x, x.reference)) +
+                          " шт. на старте"
+                      : "Проверка образца обязательна.",
+                  ) +
+                  buttons(
+                    doBtn(
+                      x.sample ? "Доработать · 1 100 ₽" : "Образец · 2 300 ₽",
+                      "sample-" + i,
+                      x.quality >= 95,
+                    ) +
+                      doBtn(
+                        "Проверить качество",
+                        "check-" + i,
+                        !x.sample || x.inspected,
+                        "secondary",
+                      ),
+                  ),
+              ),
+            )
+            .join("")
+        );
+      if (tab === "launch")
+        return card(
+          "Собери выпуск",
+          titleField("collection", "Коллекция") +
+            (state.businesses.some((x) => x.type === "factory" && x.op)
+              ? '<label><input type="checkbox" id="internal"> Своя свободная фабрика · 550 ₽ за единицу из её ткани</label>'
+              : "") +
+            choice("mode", "Механика", releases) +
+            note(
+              "Ранний доступ ограничивает аудиторию. Предзаказ собирает заявки без оплаты. Коллаборация стоит ещё 8 500 ₽. У постоянной коллекции спрос не затухает.",
+            ) +
+            choice(
+              "channelBrand",
+              "Дистрибуция",
+              ["Напрямую", "Витрина", "Поп-ап", "Розничные партнёры"].slice(
+                0,
+                2 + o.store,
+              ),
+            ) +
+            h.products
+              .map((x, i) =>
+                x.inspected
+                  ? '<label><input type="checkbox" id="pick' +
+                    i +
+                    '"> ' +
+                    esc(x.name) +
+                    "</label>" +
+                    field(
+                      "qty" + i,
+                      "Тираж · от " +
+                        (2 + x.fabric) +
+                        " дн. + 1 день за 70 шт.",
+                      10,
+                      1,
+                    ) +
+                    field("price" + i, "Цена, ₽", x.reference, 1) +
+                    note(
+                      "Базовый пошив " +
+                        money(x.unit) +
+                        " за штуку. От 100 шт. скидка 13%.",
+                    )
+                  : note(x.name + " · проверь образец"),
+              )
+              .join("") +
+            field(
+              "launch",
+              "День релиза · сегодня " + state.day,
+              state.day + 4,
+              state.day + 2,
+            ) +
+            field("budget", "Продвижение, ₽", 1200) +
+            doBtn(
+              "Проверить смету и дату",
+              "plan",
+              !h.products.some((x) => x.inspected),
+            ),
+        );
+      return (
+        note(
+          "Прибыль коллекции учитывает разработку, продвижение, логистику, возвраты и себестоимость проданного. Общий штат и налог показаны в аналитике фирмы.",
+        ) +
+        [...h.drops]
+          .reverse()
+          .map((x, j) => {
+            const i = h.drops.length - 1 - j,
+              sold = sumBy(x.lines, (y) => y.sold),
+              total = sumBy(x.lines, (y) => y.qty);
+            return card(
+              x.name + " · " + releases[x.mode],
+              note(
+                "День " +
+                  x.launch +
+                  (x.end
+                    ? sold === total
+                      ? " · Распродано"
+                      : " · Архив"
+                    : x.launch > state.day
+                      ? " · Пошив"
+                      : " · В продаже"),
+              ) +
+                x.lines
+                  .map((y) =>
+                    line(
+                      h.products[y.sku].name,
+                      y.sold + " / " + y.qty + " · " + money(y.price),
+                    ),
+                  )
+                  .join("") +
+                line(
+                  "Остаток / доля продаж",
+                  total - sold + " / " + pct(sold / total),
+                ) +
+                line("Возвраты / предзаказы", x.returns + " / " + x.pre) +
+                line("Пошив", money(x.production)) +
+                line("Продвижение", money(x.marketing)) +
+                line("Выручка", money(x.revenue)) +
+                line("Прибыль выпуска", signed(x.profit)) +
+                line(
+                  "Новые покупатели / подписчики",
+                  x.newBuyers + " / +" + x.newFans,
+                ) +
+                line("Вклад в репутацию", x.rep) +
+                (x.end
+                  ? ""
+                  : buttons(
+                      doBtn("Скидка 30%", "discount-" + i, x.discount) +
+                        doBtn(
+                          "Списать остатки",
+                          "archive-" + i,
+                          x.launch > state.day,
+                          "danger",
+                        ),
+                    )),
+            );
+          })
+          .join("")
+      );
+    },
+  );
+}
+Object.assign(industries.fashion, {
+  hint: "Выбери стиль, познакомь аудиторию с маркой и проверь спрос небольшой партией. Подписчики не гарантируют продаж.",
+  day: brandDay,
+  desk: brandDesk,
+  command: studioAction,
+  assets: (o) =>
+    o.house
+      ? sumBy(o.house.drops, (x) =>
+          x.end ? 0 : sumBy(x.lines, (l) => (l.qty - l.sold) * l.unit),
+        )
+      : o.value,
+});

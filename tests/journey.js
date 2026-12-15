@@ -36,10 +36,15 @@ function journey(type, scenario) {
       ).toBeLessThanOrEqual(1);
       if (process.env.CAPTURE && info.project.name === "mobile") {
         fs.mkdirSync("docs/screens", { recursive: true });
+        const overlay = await page.addStyleTag({
+          content: "#toast,#mobileNav{display:none!important}",
+        });
         await page.screenshot({
           path: "docs/screens/" + name + ".png",
           fullPage: true,
+          style: "#toast,#mobileNav {visibility:hidden !important}",
         });
+        await overlay.evaluate((el) => el.remove());
       }
     };
     await click("start:" + type);

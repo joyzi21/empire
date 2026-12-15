@@ -349,6 +349,9 @@ function postIndustry(b) {
 }
 function industryDetail(b) {
   if (industries[b.type].desk) return industries[b.type].desk(b);
+  return classicDetail(b);
+}
+function classicDetail(b) {
   const m = industries[b.type],
     o = b.op,
     f = industryDay(b),

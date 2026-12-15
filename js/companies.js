@@ -53,7 +53,7 @@ function companyAssets(b) {
   const c = cat(b.type);
   return Math.round(
     industryAssets(b) +
-      c.cost * (0.75 + (b.op ? 0 : 0.22 * (b.level - 1))) +
+      (b.entryCost ?? c.cost) * (0.75 + (b.op ? 0 : 0.22 * (b.level - 1))) +
       (b.stockValue || 0) +
       (b.foodLots || [])
         .filter((x) => x.expires > state.day)

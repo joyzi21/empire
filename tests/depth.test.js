@@ -35,3 +35,25 @@ test("point capacity follows local managers and vacant districts", () => {
     ),
   );
 });
+test("brand deposits, product approval and release commitments", () => {
+  const r = setup("fashion");
+  assert.ok(
+    r(
+      'cmd("create",{brandName:"Север",position:0,visual:0,specialty:1,target:0,seedMoney:0})&&cmd("media-0",{media:0})&&!cmd("media-1",{media:0})',
+    ),
+  );
+  assert.ok(
+    r(
+      'cmd("design",{kind:1,pname:"Тень",concept:0,fabric:0})&&cmd("sample-0")',
+    ),
+  );
+  assert.ok(
+    r(
+      'const plan={pick0:true,qty0:10,price0:4500,mode:1,channelBrand:0,collection:"I",budget:0,launch:3};!cmd("plan",plan)&&cmd("check-0")&&cmd("plan",plan)',
+    ),
+  );
+  assert.ok(r("day();day();!b.last.revenue&&industryAssets(b)>0"));
+  assert.ok(
+    r("day();b.last.revenue>0&&o.house.drops[0].revenue===b.last.revenue"),
+  );
+});

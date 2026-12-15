@@ -43,7 +43,7 @@ const cat = (id) => ALL_BUSINESSES.find((x) => x.id === id),
         n +
         (b.account || 0) +
         industryAssets(b) +
-        cat(b.type).cost * 0.75 +
+        (b.entryCost ?? cat(b.type).cost) * 0.75 +
         (b.stockValue ?? (b.stock || 0) * (b.stockCost || 0)) +
         (b.foodLots || [])
           .filter((x) => x.expires > state.day)
@@ -112,9 +112,11 @@ function gates(c) {
   };
 }
 function openingCost(c) {
+  if (c.id === "fashion") return 60000;
   return c.cost;
 }
 function openingReserve(c) {
+  if (c.id === "fashion") return 90000;
   return Math.ceil(c.cost * 0.2);
 }
 function eligible(c) {
@@ -127,7 +129,7 @@ function eligible(c) {
           state.experience,
           state.businesses.reduce((n, b) => Math.max(n, b.age || 0), 0),
         ) >= g.experience)) &&
-    state.cash >= c.cost + Math.ceil(c.cost * 0.2)
+    state.cash >= openingCost(c) + openingReserve(c)
   );
 }
 function adPlan(b, reserve, cap = 100000000) {
@@ -794,6 +796,7 @@ function startBusiness(id) {
   change(-reserve, "Стартовый капитал: " + c.name);
   const b = makeBusiness(id, state.nextId++, reserve);
   b.invested = openingCost(c);
+  if (id === "fashion") b.entryCost = openingCost(c);
   recordCash(b, reserve, "Стартовый счёт", "equity");
   state.businesses.push(b);
   save();

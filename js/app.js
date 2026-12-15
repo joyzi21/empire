@@ -127,6 +127,25 @@ document.addEventListener("click", (e) => {
           ? finish("Правила обновлены")
           : toast("Переход не выполнен. Проверь сохранение.", true),
     );
+  if (a === "do" && arg === "plan" && b?.type === "fashion") {
+    const v = formValues(),
+      price = studioAction(b, "quote", v);
+    if (price === false)
+      return toast("Проверь имя, тираж, срок пошива, материал и образцы", true);
+    return confirmAction(
+      "Запуск · " + v.collection,
+      "Сейчас будет списано " +
+        money(price) +
+        " за производство и рекламу. Продажи начнутся в день " +
+        v.launch +
+        ". Остатки останутся на складе.",
+      () => {
+        const msg = reportAction(b, "plan", v);
+        if (msg) finish(msg);
+        else toast("Недостаточно средств или изменились условия", true);
+      },
+    );
+  }
   if (a === "do" && b?.op) {
     const message = reportAction(b, arg, formValues());
     return message
@@ -201,7 +220,7 @@ document.addEventListener("click", (e) => {
     const c = cat(arg);
     return confirmAction(
       "Открыть " + c.name + "?",
-      `Инвестиции: ${money(c.cost)}. Требуется дополнительный резерв ${money(Math.ceil(c.cost * 0.2))}. Доход зависит от управления.`,
+      `Инвестиции: ${money(openingCost(c))}. Требуется дополнительный резерв ${money(openingReserve(c))}. Доход зависит от управления.`,
       () => startBusiness(arg),
     );
   }
