@@ -140,3 +140,20 @@ test("competition, saturation, designer capacity and channel gate", () => {
     ),
   );
 });
+test("brand restocks from shared capacity within an explicit budget, preview does not spend", () => {
+  const r = brand();
+  assert.ok(
+    r(
+      "plan({mode:2,qty0:2})&&cmd('policy',{policy_daily:50000,policy_restock:true,policy_marketing:1000,policy_low:3,policy_target:12})",
+    ),
+  );
+  assert.ok(
+    r("const before=JSON.stringify(b);forecast(b);before===JSON.stringify(b)"),
+  );
+  assert.ok(
+    r(
+      "day();h.drops.length===2&&h.drops[1].lines[0].qty===10&&b.last.delegated===h.drops[1].production+1000&&h.social[1].campaign.spent===1000",
+    ),
+  );
+  assert.ok(r("day();h.drops.length===2&&decodeSave(JSON.stringify(state))"));
+});

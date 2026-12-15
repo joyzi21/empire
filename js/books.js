@@ -270,6 +270,7 @@ function commandGroup(b, match) {
   return [...groups].map(([g, v]) => card(g, buttons(v.join("")))).join("");
 }
 const brandNavPaths = {
+ policy:"M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4",
   overview:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   social:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/>',
   design:'<path d="m4 17 12-12 3 3L7 20H4zm10-10 3 3"/>',
@@ -289,9 +290,9 @@ function workbench(b, tabs, content) {
   const f = forecast(b),
     tab = ui(b).tab || tabs[0][0],
     model = industries[b.type];
-  const menu = [...tabs, ["result", "Аналитика"], ["cash", "Счёт"]];
+  const menu = [...tabs,["policy","Поручения"], ["result", "Аналитика"], ["cash", "Счёт"]];
   const body =
-    tab === "result"
+    tab==="policy"?deskPolicy(b):tab === "result"
       ? analyticsPanel(b)
       : tab === "cash"
         ? accountPanel(b) +
@@ -352,6 +353,7 @@ function reportAction(b, id, input) {
     return "Отчёт обновлён";
   }
   if (saveProblem || !saveOK) return false;
+  if(id==="policy"||id==="stopPolicy")return policyCommand(b,id,input);
   if (id === "outlet") return openSite(b, input);
   return industries[b.type].command?.(b, id, input);
 }

@@ -124,7 +124,7 @@ function operationCommands(b) {
       disabled:
         !allowed ||
         b.closed ||
-        price > (b.type === "bank" ? distributable(b) : b.account) ||
+        price > (b.type === "bank" || b.op.house ? distributable(b) : b.account) ||
         !Number.isSafeInteger(price) ||
         price < 0,
       run() {
@@ -300,6 +300,7 @@ function industryDay(original, actual = false) {
       o.wear = 0;
       f.fixed += Math.round(cat(b.type).cost * 0.004);
     }
+    delegate(b,f,d);
     m.day({ b, o, f, d, l, roll, demand, staff, season, efficiency, actual });
     o.wear = Math.min(100, o.wear + 1);
     o.boost = Math.max(0, o.boost - 1);

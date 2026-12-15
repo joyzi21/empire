@@ -188,7 +188,7 @@ function garmentDemand(b, p, price) {
 }
 function brandPreorderDebt(h){return h?sumBy(h.drops,dueCustomers):0}
 function brandReady(drop,line){return line.eta??Math.min(drop.launch,(drop.day??drop.launch)+(line.lead??0))}
-function studioAction(b, id, v) {
+function studioAction(b, id, v, automated) {
   const o = b.op,
     h = o.house;
   if (!h) {
@@ -422,9 +422,9 @@ function studioAction(b, id, v) {
       factory.supplyDay = state.day;
       o.internalDay = state.day;
       moveInternal(b, factory, cost, "Пошив коллекции");
-    } else if (!funding&&!transact(b, cost, "Пошив · " + v.collection, "stock"))
+    } else if (!automated&&!funding&&!transact(b, cost, "Пошив · " + v.collection, "stock"))
       return false;
-    transact(b, ad, "Запуск · " + v.collection);
+    if(!automated)transact(b, ad, "Запуск · " + v.collection);
     const development = sumBy(lines, (x) => {
       const item = h.products[x.sku],
         expense = item.development + item.sample - (item.assigned || 0);
@@ -457,7 +457,7 @@ function studioAction(b, id, v) {
       anticipation: h.heat,
     });
     h.pendingAds = 0;
-    ui(b).tab = "calendar";
+    if(!automated)ui(b).tab = "calendar";
     if(funding)return "Сбор открыт до дня "+deadline;
     return "Пошив оплачен. Релиз в день " + launch;
   }
@@ -512,7 +512,7 @@ function brandDay(ctx) {
     }
     const age = d - drop.launch;
     if (age === 0) drop.earlyLeft = activeFans(h);
-    if (o.manager && age >= 10 && drop.mode !== 6) drop.discount = true;
+    if (o.manager && !o.policy?.pricing && age >= 10 && drop.mode !== 6) drop.discount = true;
     const access = [1, age < 2 ? 0.68 : 1, 1, 1, 0.9, 1.5, 0.8,age<14?1.38:.42,.78,1.48][drop.mode];
     const promo =
       (1 + Math.log1p(drop.marketing / 3800) * 0.28 + drop.anticipation / 150)*

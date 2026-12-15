@@ -4,6 +4,8 @@ const spaces = [
   ["Арендуемый склад", 250, 3500, 220],
   ["Коммерческий склад", 1000, 12500, 650],
   ["Распределительный центр", 5000, 68000, 2600],
+  ["Автоматизированный центр", 25000, 310000, 8400],
+  ["Национальный хаб", 150000, 1600000, 28000],
 ];
 const storeZones = ["Север", "Деловой район", "Пригород"];
 const policies = [
@@ -70,8 +72,8 @@ function sellDay({ b, o, f, d, staff, demand, roll }) {
     );
   o.inbound = o.inbound.filter((x) => x.due > d);
   const rent = sumBy(stores, (x) => x.rent);
-  let spendable = b.account - f.fixed - rent;
-  if (o.manager)
+  let spendable = b.account - f.fixed - rent + f.principal;
+  if (o.manager && !o.policy?.restock)
     for (const x of b.items) {
       const unit = vendorPrice(b, prod(x.id));
       if (
@@ -86,17 +88,20 @@ function sellDay({ b, o, f, d, staff, demand, roll }) {
         f.principal -= unit * 8;
       }
     }
+  const robots = sumBy(stores, (x) =>
+    x.cap >= 150000 ? 1200 : x.cap >= 25000 ? 250 : 0,
+  );
   const storage = autoUsed(b) * (o.delivery ? 4 : 1) + rent;
   f.fixed += storage;
   spendable -= storage - rent;
   const lines = [],
-    ads = o.budgets.map((v, i) => {
+    ads = (f.adPlan || o.budgets).map((v, i) => {
       if (!b.channels.includes(channels[i].id) || spendable < v) return 0;
       spendable -= v;
       return v;
     });
   let capacity = Math.floor(
-      (o.delivery ? 12 : 6) * staff(1) * (1 + o.warehouse * 0.15),
+      ((o.delivery ? 12 : 6) + robots) * staff(1) * (1 + o.warehouse * 0.15),
     ),
     lost = 0,
     views = 0,
@@ -127,8 +132,11 @@ function sellDay({ b, o, f, d, staff, demand, roll }) {
           Math.log1p(ads[i] / (350 * adCost)) * 0.25) *
         (0.7 + 0.3 * staff(0)) *
         (0.75 + o.reviews / 150);
+      x.ranks ??= {};
+      const rating = x.ranks[v.id] ?? 50;
       const traffic = Math.round(
-        16 *
+        (0.5 + rating / 100) *
+          16 *
           p.demand *
           v.demand *
           visibility *
@@ -168,6 +176,11 @@ function sellDay({ b, o, f, d, staff, demand, roll }) {
         x.bins[j] = (x.bins[j] || 0) - n;
         need -= n;
       }
+      x.ranks[v.id] = clamp(
+        rating + (sold ? 2 : 0) - (wanted > orders ? 3 : 0) - bad * 4,
+        5,
+        100,
+      );
       lost += wanted - orders;
       capacity -= sent;
       x.qty -= sold + bad;
@@ -223,7 +236,7 @@ function sellDay({ b, o, f, d, staff, demand, roll }) {
     Отзывы: o.reviews + "/100",
     Хранение: money(storage),
     "Неиспользованный бюджет": money(
-      sumBy(o.budgets, (x) => x) - sumBy(ads, (x) => x),
+      sumBy(f.adPlan || o.budgets, (x) => x) - sumBy(ads, (x) => x),
     ),
   };
 }
@@ -241,15 +254,17 @@ function sellerReport(b) {
   const s = ui(b),
     cats = [...new Set(PRODUCTS.map((x) => x.category))];
   const channel = s.channel || 0,
-    category = s.category || 0;
+    category = s.category || 0,
+    product = s.reportProduct || 0;
   const matches = (x) =>
+    (!product || x[1] === PRODUCTS[product - 1].id) &&
     (!channel || x[0] === channel - 1) &&
     (!category || (x[1] && prod(x[1]).category === cats[category - 1]));
   const list = reportRows(b),
     lines = list.flatMap((r) => r.sales || []).filter(matches);
   const total = (i) => sumBy(lines, (x) => x[i]);
   const rows = list.map((r) => {
-    if (!channel && !category) return r;
+    if (!channel && !category && !product) return r;
     const part = (r.sales || []).filter(matches);
     return {
       day: r.day,
@@ -264,7 +279,10 @@ function sellerReport(b) {
       signed(sumBy(arr, (r) => r[12])),
     );
   const inventory = sumBy(b.items, (x) =>
-    !category || prod(x.id).category === cats[category - 1] ? x.value : 0,
+    (!product || x.id === PRODUCTS[product - 1].id) &&
+    (!category || prod(x.id).category === cats[category - 1])
+      ? x.value
+      : 0,
   );
   const today = financeHistory(b).at(-1);
   return {
@@ -277,7 +295,16 @@ function sellerReport(b) {
         channel,
       ) +
       choice("category", "Категория", ["Все", ...cats], category) +
+      choice(
+        "reportProduct",
+        "Товар",
+        ["Все", ...PRODUCTS.map((p) => p.name)],
+        product,
+      ) +
       doBtn("Применить фильтры", "filter") +
+      (product
+        ? sellerSupply(b, PRODUCTS[product - 1], channel, rows.length, total(3))
+        : "") +
       line(
         "Продано за всё время учёта",
         sumBy(financeHistory(b), (r) =>
@@ -316,6 +343,36 @@ function sellerReport(b) {
         "Общие расходы распределены по выручке с учётом строк без продаж. Детализация ведётся с обновления. Продажи текущего дня фиксируются при смене дня.",
       ),
   };
+}
+function sellerSupply(b, p, channel, days, sold) {
+  const x = b.items.find((y) => y.id === p.id),
+    stock = x?.qty || 0;
+  const lots = b.op.inbound.filter((y) => y.id === p.id);
+  const cover = sold ? (stock * days) / sold : null;
+  return (
+    line("Запас / в пути", stock + " / " + sumBy(lots, (y) => y.qty)) +
+    line(
+      "Обеспеченность",
+      cover === null ? "Нет продаж" : cover.toFixed(1) + " дн.",
+    ) +
+    line(
+      "Ближайшая поставка",
+      lots.length ? "день " + Math.min(...lots.map((l) => l.due)) : "—",
+    ) +
+    (cover !== null && cover < 2
+      ? note("Запаса меньше чем на два дня. Проверь поставки.")
+      : "") +
+    channels
+      .map((v, i) =>
+        !channel || i === channel - 1
+          ? line(v.name + " · выдача", (x?.ranks?.[v.id] ?? 50) + "/100")
+          : "",
+      )
+      .join("") +
+    note(
+      "Позиция карточки растёт после выкупов. Дефицит и брак уменьшают видимость. Дни запаса рассчитаны по выбранным продажам.",
+    )
+  );
 }
 function sellerDesk(b) {
   const o = b.op,
@@ -542,7 +599,7 @@ Object.assign(industries.seller, {
       o.destination = v.dest;
       return "Новые поставки → " + stores[v.dest].name;
     }
-    if (/^rent[123]$/.test(id) && storeZones[v.zone]) {
+    if (/^rent[12345]$/.test(id) && storeZones[v.zone]) {
       const [name, cap, cost, rent] = spaces[Number(id.at(-1))];
       if (!transact(b, cost, name, "asset")) return false;
       stores.push({

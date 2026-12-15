@@ -11,6 +11,8 @@ const models = [
   ["Пульс", 43000, 270, 17],
   ["Контур", 58000, 350, 22],
 ];
+const parkingSlots = (a) =>
+  Math.min(cities[a.zone][3] * (1 + (a.permits || 0)), a.depots * 12);
 const fleetAt = (o, id) => o.fleet.filter((x) => x.zone === id);
 function rideAction(b, id, v) {
   const o = b.op,
@@ -58,7 +60,18 @@ function rideAction(b, id, v) {
   }
   if (!area) return false;
   const z = cities[area.zone],
-    slots = Math.min(z[3], area.depots * 12) - units.length;
+    slots = parkingSlots(area) - units.length;
+  if (
+    action === "district" &&
+    area.rides > 0 &&
+    transact(b, z[7] * 5 + 120000, "Районная база", "asset")
+  ) {
+    area.permits = (area.permits || 0) + 5;
+    area.depots += 15;
+    area.stations += 12;
+    area.workshops += 3;
+    return "Парковки и сервис района расширены";
+  }
   if (action === "buy") {
     const n = v["count" + index],
       type = v["model" + index],
@@ -125,8 +138,7 @@ function rideAction(b, id, v) {
       !dest ||
       dest === area ||
       !validInt(count, 1, Math.min(units.length, o.team[1] * 8 - o.moved)) ||
-      fleetAt(o, dest.id).length + count >
-        Math.min(cities[dest.zone][3], dest.depots * 12) ||
+      fleetAt(o, dest.id).length + count > parkingSlots(dest) ||
       !transact(b, count * 180, "Переброска самокатов")
     )
       return false;
@@ -210,6 +222,7 @@ function rideDay({ b, o, f, season, roll, demand, d }) {
         loss = roll(1100 + x.id);
       if (loss < 0.001) {
         depreciation += x.book;
+        x.health = 0;
         o.fleet.splice(o.fleet.indexOf(x), 1);
         f.incident = "Утрачен самокат №" + x.id;
         continue;
@@ -242,6 +255,7 @@ function rideDay({ b, o, f, season, roll, demand, d }) {
       fare = a.start + a.price * duration;
     const local =
       z[2] *
+      (1 + Math.sqrt(a.permits || 0)) *
       (1 - z[5]) *
       demand *
       (weather === "Дождь" ? 0.43 : 1) *
@@ -252,9 +266,7 @@ function rideDay({ b, o, f, season, roll, demand, d }) {
     const rides = Math.min(wants, capacity, energy);
     capacity -= rides;
     let left = rides;
-    for (const x of units.filter(
-      (x) => x.health >= 45 && x.battery >= 10 && o.fleet.includes(x),
-    )) {
+    for (const x of units.filter((x) => x.health >= 45 && x.battery >= 10)) {
       const m = models[x.type],
         uses = Math.min(left, Math.floor((x.battery * m[3]) / 100), 9);
       if (!uses) continue;
@@ -272,7 +284,7 @@ function rideDay({ b, o, f, season, roll, demand, d }) {
         (a.plan === 1 ? Math.min(rides, ready) * 45 : 0),
     );
     const overhead =
-      z[4] +
+      z[4] * (1 + (a.permits || 0)) +
       a.manager * 900 +
       a.depots * 150 +
       a.workshops * 110 +
@@ -421,9 +433,7 @@ function rideDesk(b) {
               a.name,
               line(
                 "На парковках / мест",
-                units.length +
-                  " / " +
-                  Math.min(cities[a.zone][3], a.depots * 12),
+                units.length + " / " + parkingSlots(a),
               ) +
                 (tab === "park"
                   ? choice(
@@ -439,6 +449,16 @@ function rideDesk(b) {
                     i +
                     '"> В кредит 70% под 18% годовых. Погашение 2,5% остатка + 500 ₽/д.</label>' +
                     doBtn("Купить парк", "buy-" + i) +
+                    doBtn(
+                      "Расширить район · " +
+                        money(cities[a.zone][7] * 5 + 120000),
+                      "district-" + i,
+                      !a.rides,
+                      "secondary",
+                    ) +
+                    note(
+                      "Нужны первые поездки. Расширение добавит пять парковочных зон, 180 мест хранения, 12 станций и 3 мастерские. Аренда растёт быстрее спроса.",
+                    ) +
                     (last
                       ? buttons(
                           doBtn(
@@ -466,7 +486,12 @@ function rideDesk(b) {
                   : note(
                       "Заряд ниже 10% или исправность ниже 45% запрещают выдачу. Станция заряжает 6, мастерская обслуживает 3 самоката в день. Техник выполняет 15 работ за день. Курьер перевозит 8 самокатов.",
                     ) +
+                    note(
+                      "Показано до 20 самокатов с минимальным зарядом. Сервис работает со всем парком.",
+                    ) +
                     units
+                      .sort((a, b) => a.battery - b.battery)
+                      .slice(0, 20)
                       .map((x) =>
                         line(
                           "№" + x.id + " " + models[x.type][0],

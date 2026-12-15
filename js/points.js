@@ -59,19 +59,23 @@ function pointLimit(o) {
 }
 function pointPay(o) {
   return (
-    sumBy(points(o), (x) => (x.closed ? 0 : x.staff * 1450 + x.manager * 680)) +
+    sumBy(points(o), (x) =>
+      x.closed || x.opened > state.day ? 0 : x.staff * 1450 + x.manager * 680,
+    ) +
     o.regional * 3000
   );
 }
 function pointDay({ b, o, f, d, demand, roll }) {
-  const list = points(o).filter((x) => !x.closed);
+  const list = points(o).filter((x) => !x.closed && x.opened <= d);
+  const counts = new Map();
+  for (const x of list) counts.set(x.zone, (counts.get(x.zone) || 0) + 1);
   f.fixed = 120 + 3000 * o.regional;
   f.locations = [];
   for (const x of list) {
     const [, population, flow, , , ticket, competition, growth] =
         districts[x.zone],
       net = PICKUP_NETWORKS[x.network];
-    const rivals = list.filter((y) => x.zone === y.zone).length;
+    const rivals = counts.get(x.zone);
     const arrivals = Math.round(
       (flow *
         competition *
@@ -237,6 +241,7 @@ function pointCommand(b, id, v) {
     const z = districts[v.place];
     if (
       !z ||
+      (v.opening && !validInt(v.opening, state.day, state.day + 365)) ||
       !PICKUP_NETWORKS[v.network] ||
       (v.pointName && locations.some((x) => x.name === v.pointName)) ||
       o.points >= pointLimit(o) ||
@@ -244,9 +249,10 @@ function pointCommand(b, id, v) {
     )
       return false;
     locations.push(makePoint(o, v.place, v.network, v.pointName));
+    locations.at(-1).opened = v.opening || state.day;
     o.points++;
     ui(b).tab = "network";
-    return "Договор подписан. Первая смена назначена";
+    return "Договор подписан. Первая смена в день " + locations.at(-1).opened;
   }
   if (id === "region") {
     if (!transact(b, 10000, "Региональный офис")) return false;
@@ -365,6 +371,10 @@ function pointDesk(b) {
                   money(n.cap),
               ),
             ) +
+            field("opening", "Первая смена · 0 = сегодня", 0) +
+            note(
+              "Ремонт оплачивается при подписании. Аренда и зарплаты начисляются с первой смены.",
+            ) +
             doBtn(
               "Оплатить ремонт и открыть",
               "open",
@@ -374,7 +384,12 @@ function pointDesk(b) {
       return (
         card(
           "Сеть",
-          line("Работают", o.points) +
+          line(
+            "Работают / планируются",
+            locations.filter((x) => !x.closed && x.opened <= state.day).length +
+              " / " +
+              locations.filter((x) => !x.closed && x.opened > state.day).length,
+          ) +
             line(
               "Обработано за всё время",
               sumBy(locations, (x) => x.parcels),

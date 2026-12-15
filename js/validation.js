@@ -55,6 +55,8 @@ function checkRegisters(b, list) {
       );
   }
   if (!o) return;
+  if(o.policy)ok(typeof o.policy.enabled==="boolean"&&validMandate(o.policy));
+  if(o.activity)ok(o.activity.length<=60&&rows(o.activity,x=>nat(x.day)&&nat(x.cost)&&typeof x.what==="string"));
   if (b.type === "club") {
     o.admission ??= 0;
     o.when ??= 0;
