@@ -163,12 +163,15 @@ function checkRegisters(b, list) {
           releases[d.mode] &&
           nat(d.launch) &&
           Number.isSafeInteger(d.profit) &&
+          (d.paidPreorders==null || typeof d.paidPreorders==="boolean") &&
+          (!d.paidPreorders || [d.preReceived,d.preRefunded,d.preFulfilled,d.pre].every(nat)) &&
           rows(
             d.lines,
             (x) =>
               h.products[x.sku] &&
               [x.qty, x.sold, x.price, x.unit, x.returns].every(nat) &&
-              x.qty >= x.sold,
+              x.qty >= x.sold &&
+              (x.reserved==null || (nat(x.reserved)&&x.reserved<=x.qty-x.sold&&d.paidPreorders===true)),
           ),
       ),
     );

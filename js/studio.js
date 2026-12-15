@@ -103,6 +103,35 @@ function garmentDemand(b, p, price) {
     (1 + h.heat / 150)
   );
 }
+function brandPreorderDebt(h) {
+  return h ? sumBy(h.drops,d=>sumBy(d.lines,l=>(l.reserved||0)*l.price)) : 0;
+}
+function brandReady(drop,line) {
+  return Math.min(drop.launch,(drop.day ?? drop.launch)+(line.lead ?? 0));
+}
+function brandCalendar(b) {
+  const h=b.op.house, today=state.day, pending=h.drops.filter(d=>!d.end);
+  const events=pending.flatMap(d=>d.lines.map(l=>({d,l,ready:brandReady(d,l)})));
+  const upcoming=events.filter(x=>x.ready>today).sort((a,b)=>a.ready-b.ready);
+  const horizons=[7,14,30,60,90].map(n=>({n,qty:sumBy(upcoming.filter(x=>x.ready<=today+n),x=>x.l.qty)}));
+  return card("Производственный календарь · день "+today,
+    note("Показаны оплаченные партии, их плановая готовность и даты выхода. Готовность до релиза не означает, что товар уже продаётся.")+
+    '<div class="brand-kpis">'+horizons.map(x=>stat("В течение "+x.n+" дн.",x.qty.toLocaleString("ru-RU")+" шт.")).join("")+
+    stat("Всего в пошиве",sumBy(upcoming,x=>x.l.qty).toLocaleString("ru-RU")+" шт.")+'</div>'+
+    line("Готово, ждёт релиза",sumBy(events.filter(x=>x.ready<=today&&x.d.launch>today),x=>x.l.qty)+" шт.")+
+    line("Оплачено покупателями, не отгружено",money(brandPreorderDebt(h))))+
+    (pending.length?pending.slice().sort((a,b)=>a.launch-b.launch).map(d=>{
+      const qty=sumBy(d.lines,l=>l.qty),ready=sumBy(d.lines,l=>brandReady(d,l)<=today?l.qty:0);
+      const preorder=sumBy(d.lines,l=>l.reserved||0);
+      return card(d.name,
+        line("Релиз",d.launch<=today?"В продаже":"День "+d.launch+" · через "+(d.launch-today)+" дн.")+
+        brandMeter("Готовые изделия",ready,qty||1)+
+        d.lines.map(l=>line(h.products[l.sku].name, l.qty+" шт. · "+(brandReady(d,l)<=today?"готово":"день "+brandReady(d,l)+" (через "+(brandReady(d,l)-today)+" дн.)"))).join("")+
+        line("Оплаченные предзаказы",preorder+" шт.")+
+        line("Получено авансов всего",money(d.preReceived||0))+
+        line("Остаток к отгрузке",sumBy(d.lines,l=>l.qty-l.sold)+" шт."));
+    }).join(""):card("Нет запланированных партий",btn("Создать дроп","jump:launch","primary")));
+}
 function studioAction(b, id, v) {
   const o = b.op,
     h = o.house;
@@ -322,10 +351,14 @@ function studioAction(b, id, v) {
       newBuyers: 0,
       rep: 0,
       pre: 0,
+      paidPreorders: v.mode===3,
+      preReceived: 0,
+      preRefunded: 0,
+      preFulfilled: 0,
       anticipation: h.heat,
     });
     h.pendingAds = 0;
-    ui(b).tab = "archive";
+    ui(b).tab = "calendar";
     return "Пошив оплачен. Релиз в день " + launch;
   }
   const drop = h.drops[+index];
@@ -333,7 +366,8 @@ function studioAction(b, id, v) {
     drop.discount = true;
     return "Цены снижены на 30%";
   }
-  if (action === "archive" && drop && !drop.end && drop.launch <= state.day) {
+  if (action === "archive" && drop && !drop.end && drop.launch <= state.day &&
+      !drop.lines.some(l=>l.reserved>0)) {
     const loss = sumBy(drop.lines, (l) => (l.qty - l.sold) * l.unit);
     o.spent += loss;
     drop.profit -= loss;
@@ -353,14 +387,28 @@ function brandDay(ctx) {
   const live = h.drops.filter((x) => !x.end && d >= x.launch);
   let capacity = Math.floor(staff(1) * 28) * (1 + o.store),
     success = 0;
-  for (const drop of h.drops.filter((x) => !x.end)) {
+  for (const drop of h.drops.filter((x) => !x.end).sort((a,b)=>
+    Number(b.paidPreorders&&b.pre>0)-Number(a.paidPreorders&&a.pre>0))) {
     if (d < drop.launch) {
       drop.anticipation = clamp(
         drop.anticipation + Math.round(h.heat / 20) - 2,
         0,
         120,
       );
-      if (drop.mode === 3)
+      if (drop.mode === 3 && drop.paidPreorders) {
+        // Advance payments are liabilities, not earned revenue. Respect stock and price.
+        for (const line of drop.lines) {
+          const item=h.products[line.sku];
+          const wanted=Math.floor(garmentDemand(b,{...item,quality:line.quality},line.price)*0.12/
+            Math.max(1,h.drops.filter(x=>!x.end&&x.mode===3&&d<x.launch).length*drop.lines.length));
+          const n=Math.max(0,Math.min(line.qty-line.sold-(line.reserved||0),wanted));
+          line.reserved=(line.reserved||0)+n;
+          const paid=n*line.price;
+          drop.preReceived+=paid;
+          f.principal+=paid;
+        }
+        drop.pre=sumBy(drop.lines,l=>l.reserved||0);
+      } else if (drop.mode === 3)
         drop.pre = Math.min(
           sumBy(drop.lines, (x) => x.qty),
           drop.pre + Math.floor(activeFans(h) * 0.025),
@@ -385,21 +433,22 @@ function brandDay(ctx) {
         Math.floor(
           (base * demand * promo * fade * access * (1 + 0.24 * drop.channel)) /
             Math.max(1, live.length * drop.lines.length) +
-            (drop.mode === 3 ? drop.pre : 0) +
+            (drop.mode === 3 && !drop.paidPreorders ? drop.pre : 0) +
             roll(i + 93),
         ),
       );
       const privateSale = drop.mode === 1 && age < 2;
-      const orders = Math.min(
-        capacity,
-        line.qty - line.sold,
+      const paidOrders=drop.paidPreorders?Math.min(capacity,line.reserved||0):0;
+      const orders = paidOrders+Math.min(
+        capacity-paidOrders,
+        line.qty-line.sold-(line.reserved||0),
         target,
         privateSale ? (drop.earlyLeft ?? activeFans(h)) : Infinity,
       );
       if (privateSale)
         drop.earlyLeft = (drop.earlyLeft ?? activeFans(h)) - orders;
       capacity -= orders;
-      drop.pre = Math.max(0, drop.pre - orders);
+      drop.pre = Math.max(0, drop.pre - (drop.paidPreorders?paidOrders:orders));
       const ret = Math.min(
           orders,
           Math.floor(
@@ -407,8 +456,15 @@ function brandDay(ctx) {
           ),
         ),
         sold = orders - ret,
-        rev = price * sold,
+        paidReturns=orders?Math.min(paidOrders,Math.round(ret*paidOrders/orders)):0,
+        rev = line.price*(paidOrders-paidReturns)+price*(sold-paidOrders+paidReturns),
         cost = orders * (190 + drop.channel * 95) + ret * 120;
+      if(paidOrders) {
+        line.reserved-=paidOrders;
+        f.principal-=paidOrders*line.price;
+        drop.preRefunded+=paidReturns*line.price;
+        drop.preFulfilled+=paidOrders-paidReturns;
+      }
       line.sold += sold;
       line.returns += ret;
       units += sold;
@@ -521,6 +577,7 @@ function brandDesk(b) {
           ["social", "Сообщество"],
           ["design", "Дизайн"],
           ["launch", "Релиз"],
+          ["calendar", "Календарь"],
           ["archive", "Коллекции"],
           ["staff", "Студия"],
         ]
@@ -555,6 +612,7 @@ function brandDesk(b) {
             doBtn("Создать марку", "create"),
         );
       if (tab === "overview") return brandDashboard(b);
+      if (tab === "calendar") return brandCalendar(b);
       if (tab === "staff")
         return (
           card(
@@ -689,7 +747,7 @@ function brandDesk(b) {
             note("Большой заказ можно разместить на крупной фабрике или сети подрядчиков. Скорость оплачивается повышенной себестоимостью. Для своей фабрики выбери небольшой цех.") +
             choice("mode", "Механика", releases) +
             note(
-              "Ранний доступ на два дня только для активных поклонников. Предзаказ собирает заявки без оплаты. Коллаборация стоит ещё 8 500 ₽. У постоянной коллекции спрос не затухает.",
+              "Ранний доступ на два дня только для активных поклонников. Предзаказ принимает 100% оплаты до релиза; при отгрузке выручка признаётся один раз, возвраты оплачиваются автоматически. Коллаборация стоит ещё 8 500 ₽. У постоянной коллекции спрос не затухает.",
             ) +
             choice(
               "channelBrand",
@@ -770,6 +828,7 @@ function brandDesk(b) {
                 brandMeter("Продано из тиража",sold,total || 1) +
                 line("Остаток / доля продаж",total-sold+" / "+pct(sold/total)) +
                 line("Возвраты / предзаказы", x.returns + " / " + x.pre) +
+                (x.paidPreorders?line("Получено предоплат",money(x.preReceived))+line("Возвращено покупателям",money(x.preRefunded))+line("Отгружено предзаказов",x.preFulfilled):"") +
                 line("Производство", productionOptions[x.productionMode ?? 0]?.[0] || productionOptions[0][0]) +
                 line("Срок производства", Math.max(...x.lines.map(y => y.lead ?? 0)) + " дн.") +
                 line("Пошив", money(x.production)) +
@@ -793,7 +852,7 @@ function brandDesk(b) {
                         doBtn(
                           "Списать остатки",
                           "archive-" + i,
-                          x.launch > state.day,
+                          x.launch > state.day || x.lines.some(l=>l.reserved>0),
                           "danger",
                         ),
                     )),
@@ -834,10 +893,12 @@ Object.assign(industries.fashion, {
         Math.round((shared * i) / active.length);
     });
   },
+  reserve: o=>brandPreorderDebt(o.house),
+  lock: o=>brandPreorderDebt(o.house)>0?"Сначала отгрузи оплаченные предзаказы":oldFashion.lock(o),
   assets: (o) =>
     o.house
       ? sumBy(o.house.drops, (x) =>
           x.end ? 0 : sumBy(x.lines, (l) => (l.qty - l.sold) * l.unit),
-        )
+        )-brandPreorderDebt(o.house)
       : o.value,
 });

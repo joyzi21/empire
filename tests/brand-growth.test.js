@@ -27,3 +27,13 @@ test("brand dashboard stores only actual observations and preserves them on relo
   assert.ok(r("advance(true);advance(true);o.house.history.length===2&&o.house.history[1].followers===o.audience"));
   assert.ok(r("const brandHistoryCopy=decodeSave(JSON.stringify(state)).businesses[0].op.house.history;brandHistoryCopy.length===2&&brandHistoryCopy[1].profit===b.last.profit"));
 });
+
+test("brand calendar and paid preorders: advance liability, fulfillment and save", () => {
+  const r=setup();
+  assert.ok(r("cmd('design',{kind:1,pname:'Худи',concept:0,fabric:0})&&cmd('sample-0')&&cmd('check-0')&&cmd('plan',{pick0:true,qty0:10,price0:4000,mode:3,channelBrand:0,collection:'Предзаказ',budget:0,launch:state.day+5})"));
+  assert.ok(r("const pd=o.house.drops[0];brandReady(pd,pd.lines[0])===state.day+2&&brandCalendar(b).includes('В течение 30 дн.')"));
+  assert.ok(r("industryDay(b,false);brandPreorderDebt(o.house)===0&&pd.preReceived===0"));
+  assert.ok(r("advance(true);pd.preReceived>0&&b.last.revenue===0&&b.last.principal===pd.preReceived&&brandPreorderDebt(o.house)===pd.preReceived"));
+  assert.ok(r("decodeSave(JSON.stringify(state)).businesses[0].op.house.drops[0].preReceived===pd.preReceived"));
+  assert.ok(r("while(state.day<=pd.launch)advance(true);pd.preFulfilled>0&&b.last.principal<0&&b.last.revenue>0&&pd.preReceived-pd.preRefunded-pd.preFulfilled*4000===brandPreorderDebt(o.house)"));
+});

@@ -274,6 +274,7 @@ const brandNavPaths = {
   social:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/>',
   design:'<path d="m4 17 12-12 3 3L7 20H4zm10-10 3 3"/>',
   launch:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h2m4 0h2m-8 3h2"/>',
   archive:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16m-10 4h4"/>',
   staff:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M3 12h18"/>',
   result:'<path d="M3 3v18h18M7 16l4-5 4 3 6-8"/>',
