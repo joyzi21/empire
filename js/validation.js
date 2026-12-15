@@ -138,7 +138,11 @@ function checkRegisters(b, list) {
         rows(
           h.social,
           (x) =>
-            nat(x.followers) && nat(x.engagement) && Number.isInteger(x.last),
+            nat(x.followers) && nat(x.engagement) && Number.isInteger(x.last) &&
+            (x.campaign == null ||
+              (x.campaign.budget >= 1000 && x.campaign.budget <= 1000000 &&
+               [x.campaign.budget, x.campaign.remaining, x.campaign.spent, x.campaign.gained].every(nat) &&
+               x.campaign.remaining <= 100 && [0, 1].includes(x.campaign.goal))),
         ) &&
         h.social.length === 3,
     );

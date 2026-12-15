@@ -25,6 +25,48 @@ const media = ["Кадр", "Кружок", "Двор"],
     ["Встреча", 3200, 33],
     ["Редакционная съёмка", 7200, 70],
   ];
+// Fictional game parameters: faster contracted capacity costs more per unit.
+const productionOptions = [
+  ["Небольшой цех · 70 шт./день", 70, 2, 5000, 1],
+  ["Крупная фабрика · 300 шт./день · +12%", 300, 2, 20000, 1.12],
+  ["Сеть фабрик · 1 500 шт./день · +22%", 1500, 3, 50000, 1.22],
+];
+function brandLead(item, qty, mode) {
+  const p = productionOptions[mode];
+  return p[2] + item.fabric + (mode === 0 ? Math.floor(qty / p[1]) : Math.ceil(qty / p[1]));
+}
+function brandPaidGrowth(b, channel, budget, goal) {
+  const h = b.op.house, s = h.social[channel];
+  // Diminishing returns, audience fit and engagement. Paid reach is not sales.
+  return Math.max(1, Math.floor(80 * Math.pow(budget / 1000, 0.72) *
+    (0.65 + s.engagement / 100) * (h.target === channel ? 1.25 : 1) *
+    (0.8 + h.awareness / 200) * (1 + 0.04 * b.op.skill) *
+    (goal === 1 ? 0.65 : 1) / (1 + s.followers / 250000)));
+}
+function brandCampaignDay(b, f) {
+  const o = b.op, h = o.house;
+  for (const [i, s] of h.social.entries()) {
+    const c = s.campaign;
+    if (!c || !c.remaining) continue;
+    if (b.account - f.fixed - f.cost < c.budget) {
+      c.paused = true;
+      continue;
+    }
+    c.paused = false;
+    const growth = brandPaidGrowth(b, i, c.budget, c.goal);
+    f.fixed += c.budget;
+    s.followers += growth;
+    o.audience += growth;
+    s.last = state.day;
+    s.lastGrowth = growth;
+    s.lastGrowthDay = state.day;
+    c.spent += c.budget;
+    c.gained += growth;
+    c.remaining--;
+    h.awareness = Math.min(100, h.awareness + Math.min(5, Math.ceil(growth / 200)));
+    h.heat = Math.min(120, h.heat + (c.goal === 1 ? 12 : 4));
+  }
+}
 const releases = [
   "Открытый",
   "Ранний доступ",
@@ -100,6 +142,22 @@ function studioAction(b, id, v) {
   }
   const [action, index] = id.split("-"),
     p = h.products[+index];
+  if (action === "campaign") {
+    const s = h.social[v.paidChannel];
+    if (!s || b.closed || s.campaign?.remaining ||
+        !validInt(v.paidBudget, 1000, 1000000) ||
+        !validInt(v.paidDays, 1, 100) ||
+        !validInt(v.paidGoal, 0, 1) ||
+        b.account < v.paidBudget) return false;
+    s.campaign = { budget: v.paidBudget, remaining: v.paidDays, goal: v.paidGoal, spent: 0, gained: 0 };
+    return "Кампания запущена · оплата ежедневно при наличии средств";
+  }
+  if (action === "stopcampaign") {
+    const s = h.social[+index];
+    if (!s?.campaign?.remaining) return false;
+    s.campaign.remaining = 0;
+    return "Кампания остановлена";
+  }
   if (action === "media") {
     const s = h.social[v.media],
       plan = campaigns[index];
@@ -116,6 +174,8 @@ function studioAction(b, id, v) {
     );
     s.followers += growth;
     s.last = state.day;
+    s.lastGrowth = growth;
+    s.lastGrowthDay = state.day;
     s.engagement = clamp(s.engagement + 3 + (+index === 5 ? 7 : 0), 5, 75);
     h.heat = Math.min(120, h.heat + (+index === 4 ? 25 : 10));
     h.awareness = Math.min(100, h.awareness + Math.ceil(growth / 30));
@@ -182,14 +242,16 @@ function studioAction(b, id, v) {
           x.op.team.every(Boolean),
       );
     if (v.internal && !factory) return false;
-    const lines = [];
+    const mode = v.production ?? 0;
+    if (!validInt(mode, 0, productionOptions.length - 1) || (factory && mode !== 0)) return false;
+    const production = productionOptions[mode], lines = [];
     for (const [i, item] of h.products.entries())
       if (v["pick" + i]) {
         const qty = v["qty" + i],
           price = v["price" + i];
         if (
           !item.inspected ||
-          !validInt(qty, 1, 5000) ||
+          !validInt(qty, 1, production[3]) ||
           !validInt(price, 1, 1e6)
         )
           return false;
@@ -199,7 +261,7 @@ function studioAction(b, id, v) {
               item.unit *
                 (1 - o.deal * 0.06) *
                 (o.studio ? 0.7 : 1) *
-                (qty >= 100 ? 0.87 : 1),
+                (qty >= 100 ? 0.87 : 1) * production[4],
             );
         lines.push({
           sku: i,
@@ -209,17 +271,15 @@ function studioAction(b, id, v) {
           sold: 0,
           quality: item.quality,
           returns: 0,
-          lead: 2 + Math.floor(qty / 70) + item.fabric,
+          lead: brandLead(item, qty, mode),
         });
       }
+    const earliest = state.day + Math.max(0, ...lines.map((x) => x.lead));
+    const launch = v.launch === 0 ? earliest : v.launch;
     if (
       !lines.length ||
       !v.collection ||
-      !validInt(
-        v.launch,
-        state.day + Math.max(...lines.map((x) => x.lead)),
-        state.day + 365,
-      ) ||
+      !validInt(launch, earliest, state.day + 365) ||
       !validInt(v.budget) ||
       !validInt(v.mode, 0, 6) ||
       !validInt(v.channelBrand, 0, Math.min(3, o.store + 1))
@@ -248,7 +308,8 @@ function studioAction(b, id, v) {
     h.drops.push({
       name: v.collection,
       mode: v.mode,
-      launch: v.launch,
+      launch,
+      productionMode: mode,
       channel: v.channelBrand,
       marketing: ad + (h.pendingAds || 0),
       development,
@@ -266,7 +327,7 @@ function studioAction(b, id, v) {
     });
     h.pendingAds = 0;
     ui(b).tab = "archive";
-    return "Пошив оплачен. Релиз в день " + v.launch;
+    return "Пошив оплачен. Релиз в день " + launch;
   }
   const drop = h.drops[+index];
   if (action === "discount" && drop && !drop.end && !drop.discount) {
@@ -289,6 +350,7 @@ function brandDay(ctx) {
   for (const s of h.social)
     if (d - s.last > 3) s.engagement = Math.max(6, s.engagement - 1);
   h.heat = Math.max(0, h.heat - 3);
+  brandCampaignDay(b, f);
   const live = h.drops.filter((x) => !x.end && d >= x.launch);
   let capacity = Math.floor(staff(1) * 28) * (1 + o.store),
     success = 0;
@@ -466,15 +528,16 @@ function brandDesk(b) {
                   line(
                     name,
                     h.social[i].followers +
-                      " · читают " +
+                      " · вовлечённость " +
                       h.social[i].engagement +
-                      "%",
+                      "%" + (h.social[i].lastGrowthDay != null
+                        ? " · +" + h.social[i].lastGrowth + " в день " + h.social[i].lastGrowthDay : ""),
                   ),
                 )
                 .join(""),
           ) +
           card(
-            "Одна публикация на канал в день",
+            "Контент · разовые действия",
             choice("media", "Канал", media) +
               note(
                 "Регулярность поддерживает охват. Тизер увеличивает ожидание релиза, встреча повышает вовлечённость.",
@@ -486,6 +549,23 @@ function brandDesk(b) {
                   )
                   .join(""),
               ),
+          ) +
+          card("Платное продвижение · каждый игровой день",
+            note("Выбери канал, цель, дневной бюджет и срок. Кампания работает при смене дня; если денег нет, приостанавливается. Чем больше бюджет, тем дороже каждый новый подписчик. Продажи не гарантированы.") +
+            choice("paidChannel", "Канал", media) +
+            choice("paidGoal", "Цель", ["Рост аудитории", "Ажиотаж к дропу"]) +
+            field("paidBudget", "Бюджет в день, ₽", 10000, 1000, 1000000) +
+            field("paidDays", "Срок, игровых дней", 7, 1, 100) +
+            doBtn("Запустить кампанию", "campaign") +
+            h.social.map((s, i) => s.campaign ?
+              card(media[i] + " · " + (s.campaign.remaining ? (s.campaign.paused ? "Пауза · нет средств" : "Активна") : "Завершена"),
+                line("Осталось дней", s.campaign.remaining) +
+                line("Бюджет в день", money(s.campaign.budget)) +
+                line("Потрачено", money(s.campaign.spent)) +
+                line("Новые подписчики", s.campaign.gained) +
+                line("Цена подписчика", s.campaign.gained ? money(Math.round(s.campaign.spent / s.campaign.gained)) : "—") +
+                (s.campaign.remaining ? doBtn("Остановить", "stopcampaign-" + i, false, "secondary") : "")
+              ) : "").join("")
           )
         );
       if (tab === "design")
@@ -551,6 +631,8 @@ function brandDesk(b) {
             (state.businesses.some((x) => x.type === "factory" && x.op)
               ? '<label><input type="checkbox" id="internal"> Своя свободная фабрика · 550 ₽ за единицу из её ткани</label>'
               : "") +
+            choice("production", "Производственный подрядчик", productionOptions.map(x => x[0] + " · до " + x[3] + " шт./модель")) +
+            note("Большой заказ можно разместить на крупной фабрике или сети подрядчиков. Скорость оплачивается повышенной себестоимостью. Для своей фабрики выбери небольшой цех.") +
             choice("mode", "Механика", releases) +
             note(
               "Ранний доступ на два дня только для активных поклонников. Предзаказ собирает заявки без оплаты. Коллаборация стоит ещё 8 500 ₽. У постоянной коллекции спрос не затухает.",
@@ -573,11 +655,10 @@ function brandDesk(b) {
                     "</label>" +
                     field(
                       "qty" + i,
-                      "Тираж · от " +
-                        (2 + x.fabric) +
-                        " дн. + 1 день за 70 шт.",
+                      "Тираж, шт.",
                       10,
                       1,
+                      50000,
                     ) +
                     field("price" + i, "Цена, ₽", x.reference, 1) +
                     note(
@@ -590,9 +671,9 @@ function brandDesk(b) {
               .join("") +
             field(
               "launch",
-              "День релиза · сегодня " + state.day,
-              state.day + 4,
-              state.day + 2,
+              "День релиза (0 = сразу после пошива) · сегодня " + state.day,
+              0,
+              0,
             ) +
             field("budget", "Продвижение, ₽", 1200) +
             doBtn(
@@ -637,6 +718,8 @@ function brandDesk(b) {
                   total - sold + " / " + pct(sold / total),
                 ) +
                 line("Возвраты / предзаказы", x.returns + " / " + x.pre) +
+                line("Производство", productionOptions[x.productionMode ?? 0]?.[0] || productionOptions[0][0]) +
+                line("Срок производства", Math.max(...x.lines.map(y => y.lead ?? 0)) + " дн.") +
                 line("Пошив", money(x.production)) +
                 line("Продвижение", money(x.marketing)) +
                 line("Выручка", money(x.revenue)) +
