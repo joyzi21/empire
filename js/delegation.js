@@ -143,6 +143,8 @@ function delegate(b, f, d) {
     p.daily,
     Math.max(0, distributable(b) - p.reserve - f.fixed),
   );
+  const ceo = o.house && executiveSkill(o.house, 5);
+  if (ceo && b.last?.profit < 0) rest = Math.floor(rest * (0.45 + 0.05 * ceo));
   const initialRoom = rest;
   const log = (what, cost = 0) => {
     const rows = (o.activity ??= []);
@@ -164,12 +166,13 @@ function delegate(b, f, d) {
     else if (kind === "stock") f.principal -= amount;
     else if (kind === "asset") {
       f.principal -= amount;
-      f.capex=(f.capex||0)+amount;
+      f.capex = (f.capex || 0) + amount;
       o.book += amount;
       b.invested = (b.invested || 0) + amount;
     }
     return true;
   };
+  if (ceo && b.last?.profit < 0) log("Лимит снижен после убытка");
   if (b.type === "fashion" && o.house) {
     const h = o.house;
     if (p.service)
@@ -180,15 +183,23 @@ function delegate(b, f, d) {
         }
     if (p.marketing >= 1000) {
       const i = h.social.reduce(
-          (best, s, k, a) => (s.followers < a[best].followers ? k : best),
+          (best, s, k, a) =>
+            (
+              executiveSkill(h, 2)
+                ? s.engagement > a[best].engagement
+                : s.followers < a[best].followers
+            )
+              ? k
+              : best,
           0,
         ),
         s = h.social[i];
       const fee = Math.min(1000000, p.marketing);
-      if (
-        !s.campaign?.remaining &&
-        pay(fee, "Маркетинг · " + media[i], "budget")
-      ) {
+      if (!s.campaign?.remaining && pay(fee, "Маркетинг · " + media[i])) {
+        if (s.campaign) {
+          (h.campaigns ??= []).push(s.campaign);
+          h.campaigns = h.campaigns.slice(-30);
+        }
         s.campaign = {
           budget: fee,
           remaining: 1,
@@ -212,7 +223,9 @@ function delegate(b, f, d) {
       );
       if (
         p.restock &&
-        inventory <= p.low &&
+        inventory <=
+          p.low +
+            Math.floor((p.target - p.low) * executiveSkill(h, 3) * 0.06) &&
         p.target > inventory &&
         item.inspected
       ) {
@@ -254,7 +267,10 @@ function delegate(b, f, d) {
                   freeStock(l),
                   Math.max(0, outletCapacity(r) - (l.bins?.[i] || 0)),
                 );
-                if (n && pay(n * 20, "Доставка · " + r.name)) {
+                if (
+                  n &&
+                  pay(n * (20 - executiveSkill(h, 4)), "Доставка · " + r.name)
+                ) {
                   l.bins ??= [];
                   l.bins[i] = (l.bins[i] || 0) + n;
                 }
@@ -403,4 +419,119 @@ function delegate(b, f, d) {
     o.wear = 0;
   f.delegated = initialRoom - rest;
   if (o.activity?.[0]?.day !== d) log("Условия действий не выполнены");
+}
+
+const directors = [
+  ["creativeDirector", "Креативный", 18000, "Качество образца", "образцов"],
+  [
+    "commercialDirector",
+    "Коммерческий",
+    24000,
+    "Пропускная способность продаж",
+    "единиц продано",
+  ],
+  [
+    "marketingDirector",
+    "Маркетинг",
+    22000,
+    "Выбор аудитории по отклику и усиление платной рекламы",
+    "платных подписок",
+  ],
+  [
+    "productionDirector",
+    "Производство",
+    26000,
+    "Снижение брака и более ранний заказ при низком остатке",
+    "изделий принято",
+  ],
+  [
+    "retailDirector",
+    "Розница",
+    19000,
+    "Усиление смены и снижение цены доставки",
+    "покупок в магазинах",
+  ],
+  [
+    "chief",
+    "Генеральный",
+    49000,
+    "Ограничение поручений при убытке и сохранение резерва",
+    "прибыльных смен",
+  ],
+];
+function executiveSkill(h, i) {
+  const key = directors[i][0];
+  if (!h[key] || h.leaders?.[i]?.paused) return 0;
+  return Math.min(5, 1 + Math.floor((h.leaders?.[i]?.days || 0) / 30));
+}
+function directorBudget(b, f) {
+  const h = b.op.house;
+  if (!h) return;
+  for (const [key, , wage] of directors)
+    if (h[key]) {
+      f.fixed += wage;
+      f.executives = (f.executives || 0) + wage;
+    }
+}
+function scoreExecutives(b, f) {
+  const h = b.op.house;
+  for (const [i, [key]] of directors.entries())
+    if (h[key] && executiveSkill(h, i)) {
+      const r = ((h.leaders ??= {})[i] ??= {
+        days: 0,
+        score: 0,
+        paused: false,
+      });
+      r.days++;
+      r.score += [
+        0,
+        f.volume,
+        f.paidFollowers || 0,
+        h.lastOutput?.output || 0,
+        sumBy(h.retail || [], (x) => (x.open ? x.last?.orders || 0 : 0)),
+        Number(f.profit > 0),
+      ][i];
+    }
+}
+function executivePanel(b) {
+  const h = b.op.house;
+  return card(
+    "Руководители",
+    note(
+      "Найм с третьей стадии за 120 000 ₽. Навык растёт каждые 30 рабочих дней до 5. При отзыве полномочий оклад сохраняется. Расходы делегируются отдельно в поручениях. Генеральный при убытке сокращает лимит на 30–50%.",
+    ) +
+      directors
+        .map(([key, title, wage, role, units], i) => {
+          const t = h.leaders?.[i];
+          return (
+            "<details><summary>" +
+            title +
+            " · " +
+            money(wage) +
+            "/д.</summary>" +
+            note(role) +
+            (h[key]
+              ? line(
+                  "Навык / смены",
+                  (executiveSkill(h, i) || "Пауза") + " / " + (t?.days || 0),
+                ) +
+                line("С начала учёта · " + units, t?.score || 0) +
+                doBtn(
+                  t?.paused ? "Вернуть полномочия" : "Отозвать полномочия",
+                  "authority-" + i,
+                  false,
+                  "secondary",
+                )
+              : "") +
+            doBtn(
+              h[key] ? "Уволить" : "Нанять",
+              "director-" + i,
+              !h[key] && b.level < 3,
+              h[key] ? "secondary" : "primary",
+            ) +
+            "</details>"
+          );
+        })
+        .join(""),
+  );
 }

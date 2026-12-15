@@ -493,6 +493,18 @@ function agencyOffers(b) {
     const days = t[4] + [0, 7, 18, 35, 65][level],
       chance = clamp(
         0.46 +
+          clamp(
+            sumBy(a.finished, (x) =>
+              x.client ===
+              ["VENDO", "VELORA", "NEXMART", "Городской бизнес"][i % 4]
+                ? x.earned
+                  ? 0.01
+                  : -0.02
+                : 0,
+            ),
+            -0.1,
+            0.1,
+          ) +
           (rep - 35) / 220 -
           (budget ? (a.commission - 10) / 55 : (a.rate - 100) / 150) -
           level * 0.055,
@@ -702,6 +714,9 @@ function agencyAutoTick(b) {
           !Object.entries(e.missing).some(
             ([k, n]) => (a.team[k] || 0) + n > 1000,
           ) &&
+          (!a.accountLead ||
+            (e.hireCost + result.hireCost <= a.accountLead.budget &&
+              e.reserve + a.accountLead.reserve <= distributable(b))) &&
           b.account >= e.reserve,
       );
   const score = (e) =>
@@ -758,7 +773,7 @@ function agencyForecast(b) {
     ),
     branchCosts = agencyBranchOverhead(b),
     rent = 500 + staff * 500,
-    fixed = wages + rent + branchCosts,
+    fixed = wages + rent + branchCosts + (a.accountLead ? 3500 : 0),
     { ads, adDeferred } = adPlan(b, fixed),
     due = a.contracts.filter((c) => c.left <= 1 && !b.closed),
     revenue = due.reduce((n, c) => n + (c.cancelled ? 0 : c.fee), 0),
@@ -783,7 +798,7 @@ function agencyForecast(b) {
     revenue,
     cost,
     tax,
-    wages,
+    wages: wages + (a.accountLead ? 3500 : 0),
     rent,
     branchCosts,
     fixed,
@@ -848,7 +863,21 @@ function agencyTick(b) {
   for (const c of done) {
     agencyRelease(b, c);
     agencyBranchResult(b, c, !c.cancelled);
-    if (!c.cancelled && c.kind === "retainer" && c.renew && agencyCan(b, c)) {
+    const lead = a.accountLead;
+    const renew =
+      lead &&
+      !c.renew &&
+      c.kind === "retainer" &&
+      agencyAutoEstimate(b, c).margin >= lead.margin &&
+      distributable(b) + Math.min(0, f.cashDelta) >=
+        lead.reserve + agencyActualCost(c);
+    if (
+      !c.cancelled &&
+      c.kind === "retainer" &&
+      (c.renew || renew) &&
+      agencyCan(b, c)
+    ) {
+      if (renew) lead.renewals++;
       const advance = Math.round(c.fee * 0.3);
       a.contracts.push({ ...c, tempNeed: {}, left: c.days, advance, delay: 0 });
       f.cashDelta += advance;
@@ -941,12 +970,19 @@ function agencyDetail(b) {
     ["tenders", "Проекты", overviewPanel + tendersPanel],
     ["team", "Команда", teamPanel],
     ["terms", "Условия", termsPanel],
+    ["clients", "Клиенты", clientDesk(b)],
     ["growth", "Развитие", growthPanel],
     ["finance", "Смета", financePanel],
   ]);
 }
 function agencyAction(b, a, arg) {
   const s = agency(b);
+  if (a === "aglead") {
+    if (arg === "stop") delete s.accountLead;
+    else if (!accountLead(b, formValues()))
+      return toast("Проверь лимиты", true);
+    return finish("Полномочия обновлены");
+  }
   if (a === "agbranchopen") {
     const m = agencyMarket(arg);
     if (!m) return;
@@ -1090,3 +1126,76 @@ document.addEventListener("click", (e) => {
   const panel = el.closest(".analytics");
   if (panel) panel.outerHTML = analyticsPanel(b);
 });
+
+function clientDesk(b) {
+  const a = agency(b),
+    p = a.accountLead;
+  const clients = new Map();
+  for (const x of a.finished) {
+    const row = clients.get(x.client) || { won: 0, lost: 0, result: 0 };
+    if (x.earned) row.won++;
+    else row.lost++;
+    row.result +=
+      x.earned -
+      (x.earned || x.cancelled ? agencyActualCost(x) : 0) -
+      Math.round(x.earned * (x.taxRate ?? 0.06)) -
+      (x.cancelled ? Math.round(0.05 * x.fee) : 0);
+    clients.set(x.client, row);
+  }
+  return (
+    card(
+      "Аккаунт-директор",
+      note(
+        "Продлевает абонентские контракты при наличии свободных специалистов. Фильтрует автонайм в тендерах. Оклад 3 500 ₽/д. Действующие ручные продления сохраняются.",
+      ) +
+        field(
+          "leadMargin",
+          "Минимальная маржа продления, %",
+          p?.margin ?? 15,
+          0,
+          100,
+        ) +
+        field(
+          "leadReserve",
+          "Резерв после решения",
+          p?.reserve ?? 50000,
+          0,
+          1e10,
+        ) +
+        field("leadBudget", "Автонайм в день, ₽", p?.budget ?? 15000, 0, 1e10) +
+        buttons(
+          btn(p ? "Обновить" : "Назначить", "aglead:set") +
+            (p ? btn("Снять", "aglead:stop", "secondary") : ""),
+        ) +
+        (p ? line("Автопродления", p.renewals) : ""),
+    ) +
+    card(
+      "Клиенты · последние 200 проектов",
+      note(
+        "Завершено / сорвано и вклад после прямых затрат и налога. Повторный опыт влияет на шанс выиграть местный тендер.",
+      ) +
+        ([...clients]
+          .map(([name, x]) =>
+            line(name + " · " + x.won + " / " + x.lost, signed(x.result)),
+          )
+          .join("") || note("Завершённых проектов нет.")),
+    )
+  );
+}
+function accountLead(b, v) {
+  if (
+    b.closed ||
+    !validInt(v.leadMargin, 0, 100) ||
+    !validInt(v.leadBudget, 0, 1e10) ||
+    !validInt(v.leadReserve, 0, 1e10)
+  )
+    return false;
+  const a = agency(b);
+  a.accountLead = {
+    margin: v.leadMargin,
+    budget: v.leadBudget,
+    reserve: v.leadReserve,
+    renewals: a.accountLead?.renewals || 0,
+  };
+  return true;
+}

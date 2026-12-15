@@ -57,7 +57,10 @@ function regionalDay(b, f, market) {
       q = profiles[i];
     const spend = Math.min(
       a.budget,
-      Math.max(0, distributable(b) + Math.min(0,f.principal||0) - f.fixed - f.cost),
+      Math.max(
+        0,
+        distributable(b) + Math.min(0, f.principal || 0) - f.fixed - f.cost,
+      ),
     );
     a.awareness =
       i === 0
@@ -73,7 +76,7 @@ function regionalDay(b, f, market) {
     );
     a.lastSold = 0;
     a.expense += spend + p[2];
-    f.promotion=(f.promotion||0)+spend;
+    f.promotion = (f.promotion || 0) + spend;
     f.fixed += spend;
     rows.push({ a, quota, i });
   }
@@ -141,10 +144,11 @@ function prepareRetail(h, f, d) {
       revenue: 0,
       capacity: Math.min(
         outletCapacity(r),
-        (r.staff || 1) * 55,
+        (r.staff || 1) * (55 + 3 * executiveSkill(h, 4)),
         Math.floor((traffic * (r.rating ?? 75)) / 500),
       ),
     };
+    f.storeWages = (f.storeWages || 0) + (r.staff || 1) * 1700;
     r.expense += cost;
     f.fixed += cost;
   }
@@ -616,5 +620,18 @@ function brandBrief(b) {
           ),
         )
         .join(""),
+  );
+}
+function rivalFactor(p, l, price, d) {
+  const t = trend(d),
+    [, , anchor, quality, awareness, share] = t.rival;
+  if (p.concept !== t.concept) return 1;
+  const priceGap = clamp(price / anchor - 1, 0, 1),
+    qualityGap = clamp((quality - l.quality) / 40, 0, 1);
+  return (
+    1.08 *
+    (1 -
+      (((((priceGap + qualityGap) * share) / 100) * awareness) / 100) *
+        (t.peak ? 1 : 0.4))
   );
 }

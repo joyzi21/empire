@@ -83,9 +83,8 @@ function brandOrganic(b, channel, index, d) {
 }
 function brandTeamDay(b,f,d) {
   const o=b.op,h=o.house;
-  const affordable=cost=>distributable(b)-f.fixed-f.cost>=cost;
-  if(h.creativeDirector) f.fixed+=18000;
-  if(h.commercialDirector) f.fixed+=24000;
+  const affordable=cost=>distributable(b)+Math.min(0,f.principal||0)-f.fixed-f.cost>=cost;
+
   if(h.smm?.enabled) {
     const fee=smmFees[h.smm.tier];
     if(affordable(fee)) {
@@ -129,16 +128,17 @@ function brandCampaignDay(b, f) {
   for (const [i, s] of h.social.entries()) {
     const c = s.campaign;
     if (!c || !c.remaining) continue;
-    if (distributable(b) + Math.min(0,f.principal||0) - f.fixed - f.cost < c.budget) {
+    if (!c.automatic && distributable(b) + Math.min(0,f.principal||0) - f.fixed - f.cost < c.budget) {
       c.paused = true;
       continue;
     }
     c.paused = false;
-    const growth = reachLimit(b,Math.floor(brandPaidGrowth(b,i,c.budget,c.goal)*[1,.9,.45,1.15,.72,.93][c.goal]));
+    const growth = reachLimit(b,Math.floor(brandPaidGrowth(b,i,c.budget,c.goal)*[1,.9,.45,1.15,.72,.93][c.goal]*(1+.04*executiveSkill(h,2))));
     s.paid=(s.paid||0)+growth;
     c.ran=state.day;c.clicks=Math.round(growth*[.45,.9,1.6,.25,1.5,.8][c.goal]);c.reach=(c.reach||0)+growth*(18+5*i);
     f.promotion=(f.promotion||0)+c.budget;
-    f.fixed += c.budget;
+    f.paidFollowers=(f.paidFollowers||0)+growth;
+    if(!c.automatic)f.fixed += c.budget;
     s.followers += growth;
     o.audience += growth;
     s.lastGrowth = growth;
@@ -238,12 +238,16 @@ function studioAction(b, id, v, automated) {
     return "SMM-отдел запущен";
   }
   if(action==="stopsmm"&&h.smm?.enabled){h.smm.enabled=false;return "SMM отключён"}
+  if(action==="authority"&&h[directors[+index]?.[0]]){
+   const t=((h.leaders??={})[+index]??={days:0,score:0,paused:false});
+   t.paused=!t.paused;return "Полномочия обновлены";
+  }
   if(action==="director"){
-    const key=["creativeDirector","commercialDirector"][+index];
+    const key=directors[+index]?.[0];
     if(!key||b.closed)return false;
     if(h[key]){h[key]=false;return "Директор уволен"}
     if(b.level<3||!transact(b,120000,"Найм директора"))return false;
-    h[key]=true;return "Директор нанят";
+    h[key]=true;(h.leaders??={})[+index]={days:0,score:0,paused:false};return "Директор нанят";
   }
   if(action==="ambassador"){
     const p=brandAmbassadors[v.ambassadorKind];
@@ -328,12 +332,13 @@ function studioAction(b, id, v, automated) {
     if (!transact(b, cost, "Прототип · " + p.name)) return false;
     p.sample += cost;
     p.inspected = false;
+    if(executiveSkill(h,0)&&h.leaders?.[0])h.leaders[0].score++;
     p.quality = clamp(
       p.quality
         ? p.quality + 12
         : 58 +
             11 * p.fabric +
-            (h.creativeDirector?10:0) +
+            (executiveSkill(h,0)?9+executiveSkill(h,0):0) +
             o.skill * 4 +
             Math.floor(noise(state.day, +index + 1) * 13),
       1,
@@ -490,7 +495,7 @@ function brandDay(ctx) {
   const market=brandMarketCapacity(b,d);
   const live = h.drops.filter((x) => !x.end&&!x.funding && d >= x.launch);
  const accepting=h.drops.filter(x=>x.paidPreorders&&!x.end&&d<x.launch).length;
-  const baseCapacity=Math.floor(staff(1)*28)*(1+o.store)*(h.commercialDirector?1.18:1);
+  const baseCapacity=Math.floor(staff(1)*28)*(1+o.store)*(executiveSkill(h,1)?1.16+.02*executiveSkill(h,1):1);
   const stores=(h.retail||[]).filter(r=>r.open);
   const regions=regionalDay(b,f,market);
   let capacity=Math.floor(baseCapacity),marketLeft=market.daily,success=0,buyersToday=0;
@@ -524,7 +529,7 @@ function brandDay(ctx) {
     for (const [i, line] of drop.lines.entries()) {
       const p = h.products[line.sku],
         price = Math.max(1,Math.round(line.price * (drop.discount ||drop.mode===9?0.7:drop.mode===8?1.18:1)));
-      const base = garmentDemand(b, { ...p, quality: line.quality }, price)*(p.concept===trend(d).concept?1.08:1);
+      const base = garmentDemand(b, { ...p, quality: line.quality }, price)*rivalFactor(p,line,price,d);
       const target = Math.max(
         0,
         Math.floor(
@@ -733,9 +738,7 @@ function brandDesk(b) {
             ),
           ) +
           commandGroup(b, (c) => ["shop", "studio", "terms"].includes(c.id)) +
-          card("Руководители",note("Креативный директор улучшает новые образцы, коммерческий повышает мощность основной дистрибуции на 18%. Найм с 3-й стадии.")+
-            doBtn(h.creativeDirector?"Уволить креативного директора":"Креативный директор · 120 000 ₽ + 18 000 ₽/д.","director-0",!h.creativeDirector&&b.level<3)+
-            doBtn(h.commercialDirector?"Уволить коммерческого директора":"Коммерческий директор · 120 000 ₽ + 24 000 ₽/д.","director-1",!h.commercialDirector&&b.level<3))+
+          executivePanel(b)+
           teamDesk(b)
         );
       if (tab === "social")
@@ -1002,6 +1005,7 @@ Object.assign(industries.fashion, {
   finalize(b, f) {
     const h = b.op.house;
     if (!h || b.closed) return;
+    scoreExecutives(b,f);
     const row = brandSnapshot(b,f);
     const history = h.history ??= [];
     if (history.at(-1)?.day === row.day) history[history.length-1] = row;

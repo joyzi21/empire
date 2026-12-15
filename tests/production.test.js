@@ -157,3 +157,32 @@ test("brand restocks from shared capacity within an explicit budget, preview doe
   );
   assert.ok(r("day();h.drops.length===2&&decodeSave(JSON.stringify(state))"));
 });
+test("executive payroll, performance, pause, marketing cap and forecast purity", () => {
+  const r = brand();
+  assert.ok(
+    r(
+      'b.level=3;directors.every((_,i)=>cmd("director-"+i))&&cmd("policy",{policy_marketing:4500,policy_daily:5000,policy_reserve:2000})',
+    ),
+  );
+  assert.ok(
+    r("const old=JSON.stringify(b);forecast(b);JSON.stringify(b)===old"),
+  );
+  assert.ok(
+    r(
+      'day();b.last.executives===sumBy(directors,x=>x[2])&&b.last.delegated===4500&&b.last.promotion===4500&&h.leaders[2].score>0&&cmd("authority-2")',
+    ),
+  );
+  assert.ok(
+    r(
+      "day();h.leaders[2].days===1&&executiveSkill(h,2)===0&&decodeSave(JSON.stringify(state))",
+    ),
+  );
+});
+test("competitive launch penalizes an expensive lower-quality substitute", () => {
+  const r = brand();
+  assert.ok(
+    r(
+      "rivalFactor({concept:0},{quality:50},9000,1)<rivalFactor({concept:0},{quality:90},2200,1)",
+    ),
+  );
+});

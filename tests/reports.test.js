@@ -80,3 +80,34 @@ test("due diligence settles a prior period separately and respects the exit floo
     );
   assert.ok(r("advance(true);decodeSave(JSON.stringify(state))"));
 });
+test("individual car purchase, inspection and a single recognized service bill", () => {
+  const r = game();
+  r(
+    'const b=makeBusiness("resale",1,1e7);state.businesses=[b];const a=usedCarOffer(b);',
+  );
+  assert.ok(
+    r(
+      'sourceCar(b,"inspect")&&!sourceCar(b,"inspect")&&sourceCar(b,"offer",{carBid:a.buy,carChannel:0})',
+    ),
+  );
+  assert.ok(
+    r(
+      "advance(true);b.account===1e7-a.buy-a.repair-2500-b.last.fixed&&b.stockValue===a.buy+a.repair",
+    ),
+  );
+  assert.ok(
+    r(
+      "while(!b.salesLog.length&&state.day<80)advance(true);b.salesLog.length===1&&b.salesLog[0].margin===Math.round(a.p.price*.92)-a.buy-a.repair&&decodeSave(JSON.stringify(state))",
+    ),
+  );
+});
+test("account director respects a reserve and renews a viable client", () => {
+  for (const reserve of [0, 1e9]) {
+    const r = game();
+    r(`const b=makeBusiness("ads",1,1e7),a=agency(b);state.businesses=[b];a.team.target=1;
+ accountLead(b,{leadMargin:0,leadBudget:0,leadReserve:${reserve}});
+ a.contracts.push({...agencyOffers(b)[1],fee:1e6,days:10,left:1,advance:300000,actualCost:1000,renew:false});advance(true)`);
+    assert.equal(r("a.accountLead.renewals"), reserve ? 0 : 1);
+    assert.ok(r("b.last.revenue===1e6&&decodeSave(JSON.stringify(state))"));
+  }
+});

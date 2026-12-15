@@ -99,7 +99,8 @@ function autoDemand(b, p, x, actual = false) {
   if (priceFactor === 0) return 0;
   const ads = autoAdMultiplier(b.ads);
   const reputation = 0.55 + (0.45 * (b.reputation ?? 35)) / 100;
-  const lambda = base * priceFactor * ads * reputation;
+  const lambda =
+    base * priceFactor * ads * reputation * [1, 1.2, 1.4][x.channel || 0];
   if (!actual) return lambda;
   // Poisson arrivals, capped by a shared daily sales capacity below.
   const seed = b.id * 101 + cars.indexOf(p) * 31;
@@ -119,7 +120,7 @@ function autoTeam(b) {
   };
 }
 function autoDailyCapacity(b) {
-  return Math.min(12, 2 + autoTeam(b).managers);
+  return Math.min(12, 2 + autoTeam(b).managers) + 2 * (b.lots || 0);
 }
 function autoRepairCapacity(b) {
   const t = autoTeam(b);
@@ -143,7 +144,13 @@ function repairTick(b) {
       delete x.repairUntil;
       delete x.queued;
       const ready = b.items.find(
-        (y) => y !== x && y.id === x.id && y.repaired && y.qty > 0,
+        (y) =>
+          !x.serial &&
+          !y.serial &&
+          y !== x &&
+          y.id === x.id &&
+          y.repaired &&
+          y.qty > 0,
       );
       if (ready) {
         ready.qty += x.qty;
@@ -162,10 +169,11 @@ function repairTick(b) {
   for (const x of [...b.items]) {
     if (!x.queued || x.repaired || x.repairUntil || free <= 0) continue;
     const p = cars.find((y) => y.id === x.id);
+    const repair = x.estimate ?? p.repair;
     const n = Math.min(
       x.qty,
       free,
-      Math.max(0, Math.floor((b.account - reserve) / p.repair)),
+      Math.max(0, Math.floor((b.account - reserve) / repair)),
     );
     if (!n) continue;
     const v = Math.round((x.value * n) / x.qty);
@@ -174,12 +182,12 @@ function repairTick(b) {
     b.items.push({
       ...x,
       qty: n,
-      value: v + n * p.repair,
+      value: v + n * repair,
       repairUntil: state.day + repairDays(p),
       queued: false,
     });
-    businessChange(b, -n * p.repair, "Ремонт: " + p.name);
-    spent += n * p.repair;
+    businessChange(b, -n * repair, "Ремонт: " + p.name);
+    spent += n * repair;
     free -= n;
   }
   b.items = b.items.filter((x) => x.qty > 0);
@@ -213,7 +221,9 @@ function autoFinance(b) {
 }
 function autoStaffCost(b) {
   const t = autoTeam(b);
-  return t.managers * 2500 + t.mechanics * 2000 + t.bays * 500;
+  return (
+    (b.lots || 0) * 3000 + t.managers * 2500 + t.mechanics * 2000 + t.bays * 500
+  );
 }
 function autoDevelopment(b) {
   const t = autoTeam(b);
@@ -260,7 +270,8 @@ function shopForecast(b, actual = false) {
   const marketBusiness = { ...b, ads };
   let budget = Math.max(0, (b.account || 0) - fixed - ads),
     capacity = b.type === "resale" ? autoDailyCapacity(b) : 8 * b.level;
-  const breakdown = [];
+  const breakdown = [],
+    used = new Map();
   if (!b.closed && funded)
     for (const x of items) {
       const p = (b.type === "resale" ? cars : PRODUCTS).find(
@@ -271,7 +282,9 @@ function shopForecast(b, actual = false) {
         ? ["auto"]
         : x.listed.filter((k) => b.channels.includes(k))) {
         const v =
-          id === "auto" ? { fee: 0.02, ship: 0, demand: 1 } : platform(id);
+          id === "auto"
+            ? { fee: [0.02, 0.04, 0.05][x.channel || 0], ship: 0, demand: 1 }
+            : platform(id);
         const wanted =
           id === "auto"
             ? actual
@@ -293,7 +306,7 @@ function shopForecast(b, actual = false) {
         const orders = Math.min(
           x.qty,
           capacity,
-          wanted,
+          id === "auto" ? Math.max(0, wanted - (used.get(x.id) || 0)) : wanted,
           v.ship ? Math.floor(budget / v.ship) : capacity,
         );
         const ret =
@@ -310,7 +323,15 @@ function shopForecast(b, actual = false) {
           unit = x.qty ? Math.round((x.value * n) / x.qty) : 0,
           r = n * (x.prices[id] || p.price),
           f = Math.round(r * v.fee),
-          sh = orders * v.ship;
+          sh =
+            orders * v.ship +
+            (x.channel === 2 &&
+            n &&
+            actual &&
+            noise(state.day, x.serial + 184) < (x.warranty ? 0.48 : 0.05)
+              ? 18000
+              : 0);
+        if (id === "auto") used.set(x.id, (used.get(x.id) || 0) + n);
         x.qty -= n;
         x.value -= unit;
         capacity -= orders;
@@ -324,6 +345,8 @@ function shopForecast(b, actual = false) {
         breakdown.push({
           id,
           product: p.name,
+          arrival: x.arrivalDay ?? state.day,
+          cost: unit,
           sold: n,
           revenue: r,
           fee: f,
@@ -384,6 +407,7 @@ function shopDetail(b) {
   if (auto)
     return benchmark(b, [
       ["purchase", "Закупка", lot + purchase],
+      ["sourcing", "Выкуп", sourcingPanel(b) + buyerDesk(b)],
       ["garage", "Ремонт", garage],
       ["stock", "Продажи", stock],
       ["traffic", "Реклама", traffic + forecastPanel],
@@ -394,6 +418,24 @@ function shopAction(a, arg, b) {
   initShop(b);
   const auto = b.type === "resale",
     catalog = auto ? cars : PRODUCTS;
+  if (a === "shopbuyer" && auto) {
+    if (arg === "stop") delete b.buyPolicy;
+    else {
+      const { budget, reserve, margin } = formValues();
+      if (
+        !autoTeam(b).managers ||
+        ![budget, reserve, margin].every((n) => validInt(n))
+      )
+        return toast("Нужен менеджер и корректные лимиты", true);
+      b.buyPolicy = { budget, reserve, margin };
+    }
+    return finish("Поручение обновлено");
+  }
+  if (a === "shopdeal" && auto) {
+    const result = sourceCar(b, arg, formValues());
+    if (!result) return toast("Проверь цену, бюджет и свободные места", true);
+    return finish(typeof result === "string" ? result : "Решение принято");
+  }
   if (a === "shopqueue" && auto) {
     for (const x of b.items) if (!x.repaired && !x.repairUntil) x.queued = true;
     return finish("Очередь сохранена");
@@ -444,7 +486,7 @@ function shopAction(a, arg, b) {
       (!auto ||
         (a === "shopprice"
           ? y.repaired
-          : !y.repaired && !y.repairUntil && !y.queued)),
+          : !y.serial && !y.repaired && !y.repairUntil && !y.queued)),
   );
   if (a === "shopbuy") {
     const n = amount("#qty-" + id),
@@ -492,5 +534,164 @@ function shopAction(a, arg, b) {
     a === "shopbuy" && b.op?.source === 1
       ? "Предоплата принята. Поставка через 2 дня"
       : "Сохранено",
+  );
+}
+
+// One independent seller per day. Buying a second lot cannot create extra demand for the same model.
+function usedCarOffer(b) {
+  const d = state.day,
+    k = b.id * 31,
+    p = cars[Math.floor(noise(d, k) * cars.length)];
+  const risk = noise(d, k + 1),
+    source = b.autoSoldTotal && d % 3 === 0 ? "Трейд-ин" : "Владелец";
+  const buy = Math.round(p.cost * (source === "Трейд-ин" ? 0.9 : 0.98));
+  const floor = Math.round(buy * (0.91 + 0.08 * noise(d, k + 2)));
+  const repair = Math.round(p.repair * (0.8 + 1.4 * risk));
+  return { p, buy, floor, repair, source, risk };
+}
+function sourceCar(b, action, v) {
+  if (b.closed || saveProblem || !saveOK) return false;
+  const a = usedCarOffer(b),
+    p = a.p;
+  if (action === "branch") {
+    if (b.account < 450000 || autoTeam(b).managers <= (b.lots || 0))
+      return false;
+    b.lots = (b.lots || 0) + 1;
+    b.autoSlots = autoSlots(b) + 8;
+    businessChange(b, -450000, "Площадка №" + (b.lots + 1), "asset");
+    return true;
+  }
+  if (b.usedDeal === state.day) return false;
+  if (action === "inspect") {
+    if (b.inspected === state.day || b.account < 2500) return false;
+    b.inspected = state.day;
+    businessChange(b, -2500, "Диагностика авто");
+    b.inspectSpent = (b.inspectSpent || 0) + 2500;
+    return true;
+  }
+  if (action !== "offer") return false;
+  const bid = v.carBid;
+  if (
+    !validInt(bid, 1, a.buy) ||
+    !validInt(v.carChannel, 0, 2) ||
+    b.account < bid ||
+    autoSlots(b) <= autoUsed(b)
+  )
+    return false;
+  b.usedDeal = state.day;
+  if (bid < a.floor) return "Продавец отклонил цену";
+  businessChange(b, -bid, a.source + " · " + p.name, "stock");
+  b.items.push({
+    id: p.id,
+    qty: 1,
+    value: bid,
+    arrivalDay: state.day,
+    serial: state.day,
+    channel: v.carChannel,
+    estimate: a.repair,
+    warranty: a.risk > 0.7,
+    listed: [],
+    prices: { auto: p.price },
+    repaired: false,
+    queued: true,
+  });
+  b.stockValue += bid;
+  return true;
+}
+function sourcingPanel(b) {
+  const a = usedCarOffer(b),
+    checked = b.inspected === state.day;
+  return (
+    card(
+      "Прямой выкуп · " + a.source,
+      b.usedDeal === state.day
+        ? note("Переговоры завершены.")
+        : line(a.p.name, money(a.buy)) +
+            line(
+              "Сервис",
+              checked
+                ? money(a.repair)
+                : money(a.p.repair * 0.8) + " – " + money(a.p.repair * 2.2),
+            ) +
+            (checked
+              ? line("Гарантийный риск", a.risk > 0.7 ? "Высокий" : "Обычный")
+              : btn("Диагностика · 2 500 ₽", "shopdeal:inspect", "secondary")) +
+            field("carBid", "Предложение продавцу", a.buy, 1, a.buy) +
+            choice("carChannel", "Размещение", [
+              "Прямое · 2%",
+              "Доска объявлений · 4%",
+              "С гарантией · 5%",
+            ]) +
+            note(
+              "Одна попытка торга. Объявление повышает спрос на 20%, гарантия на 40%. Гарантийная претензия при продаже может стоить 18 000 ₽.",
+            ) +
+            btn("Предложить цену и поставить в ремонт", "shopdeal:offer"),
+    ) +
+    card(
+      "Сеть площадок",
+      line("Площадки", 1 + (b.lots || 0)) +
+        note(
+          "На новую площадку нужен менеджер. Восемь мест и ещё две продажи в день. Содержание 3 800 ₽ в день с учётом мест.",
+        ) +
+        btn("Открыть · 450 000 ₽", "shopdeal:branch", "secondary"),
+    ) +
+    card(
+      "Последние 60 проданных авто",
+      note(
+        "Результат после ремонта, комиссии, гарантии и налога до общих расходов.",
+      ) +
+        ((b.salesLog || [])
+          .map((x) => line(x.name + " · " + x.days + " дн.", signed(x.margin)))
+          .join("") || note("Продаж пока нет.")),
+    )
+  );
+}
+function carHistory(b, f) {
+  const list = (b.salesLog ??= []);
+  for (const x of f.breakdown)
+    if (x.sold) {
+      const sum =
+        x.revenue - x.cost - x.fee - x.ship - Math.round(x.revenue * 0.06);
+      for (let i = 0; i < Math.min(x.sold, 60); i++)
+        list.unshift({
+          name: x.product,
+          day: state.day,
+          days: state.day - x.arrival + 1,
+          margin:
+            Math.round((sum * (i + 1)) / x.sold) -
+            Math.round((sum * i) / x.sold),
+        });
+    }
+  list.length = Math.min(60, list.length);
+}
+function carProcurement(b) {
+  const policy = b.buyPolicy;
+  if (!policy || b.closed || !autoTeam(b).managers || b.usedDeal === state.day)
+    return;
+  const offer = usedCarOffer(b);
+  const margin = Math.round(0.92 * offer.p.price) - offer.buy - offer.repair;
+  if (
+    offer.buy + offer.repair + 2500 >
+      Math.min(policy.budget, b.account - policy.reserve) ||
+    autoUsed(b) >= autoSlots(b)
+  )
+    return;
+  if (b.inspected !== state.day && !sourceCar(b, "inspect")) return;
+  if (margin >= policy.margin)
+    sourceCar(b, "offer", { carBid: offer.buy, carChannel: 0 });
+}
+function buyerDesk(b) {
+  return card(
+    "Закупщик",
+    note(
+      "Нужен менеджер. До одной диагностики в день за 2 500 ₽. Лимит включает будущий ремонт. Порог прибыли задан до общих расходов.",
+    ) +
+      field("budget", "Бюджет на авто", b.buyPolicy?.budget ?? 350000) +
+      field("reserve", "Остаток", b.buyPolicy?.reserve ?? 50000) +
+      field("margin", "Порог прибыли", b.buyPolicy?.margin ?? 25000) +
+      buttons(
+        btn("Поручить", "shopbuyer:set") +
+          (b.buyPolicy ? btn("Остановить", "shopbuyer:stop", "secondary") : ""),
+      ),
   );
 }

@@ -617,7 +617,7 @@ function rentalDetail(b) {
 }
 function forecast(b, actual = false) {
   if (b.op) return industryDay(b);
-  if (b.type === "ads") return agencyForecast(b);
+  if (b.type === "ads") return agencyForecast({...b,agency:b.agency&&copyData(b.agency)});
   if (b.type === "eventrent") return rentModel(b, actual);
   if (special(b)) return shopForecast(b, actual);
   if (foodBusiness(b)) return foodForecast(b, actual);
@@ -864,16 +864,21 @@ function advance(batch = false) {
       continue;
     }
     if (special(b)) {
+      if(b.type==="resale")carProcurement(b);
       const repairSpent = b.type === "resale" ? repairTick(b) : 0;
       const f = shopForecast(b, true);
       if (b.type === "resale") {
         f.repairSpent = repairSpent;
+        carHistory(b,f);
+        f.profit-=b.inspectSpent||0;
+        f.inspection=b.inspectSpent||0;
+        b.inspectSpent=0;
         b.autoSoldTotal = (b.autoSoldTotal || 0) + f.sold;
       }
       const { items, breakdown, ...summary } = f;
       b.items = items;
       b.stockValue = items.reduce((n, x) => n + x.value, 0);
-      businessChange(b, f.profit + f.cost, b.name + ": продажи и расходы");
+      businessChange(b, f.profit + f.cost + (f.inspection||0), b.name + ": продажи и расходы");
       b.last = { ...summary, breakdown };
       b.total += f.profit;
       if (!b.closed && !f.blocked) {

@@ -306,7 +306,7 @@ registerDesk(
   (b, p) =>
     p
       ? ""
-      : b.op.runs
+      : (b.op.routeStats?card("Завершённые рейсы",(b.op.routeStats).map((x,i)=>line(["Город","Регион","Международные"][i]+" · "+x.count+" машин, опоздало "+x.late,signed(x.received-x.cost))).join("")+note("Выручка за вычетом топлива, страхования, обратной загрузки и ущерба. Общие расходы и налоги учитываются отдельно.")):"")+b.op.runs
           .map((r) =>
             line(
               "Машины " + (r.ids || []).join(", ") + " · до дня " + r.end,

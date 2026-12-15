@@ -301,6 +301,7 @@ function industryDay(original, actual = false) {
       f.fixed += Math.round(cat(b.type).cost * 0.004);
     }
     if(b.type==="pickup") f.fixed=120+3000*(o.regional||0);
+    if(b.type==="fashion")directorBudget(b,f);
     delegate(b,f,d);
     m.day({ b, o, f, d, l, roll, demand, staff, season, efficiency, actual });
     o.wear = Math.min(100, o.wear + 1);
@@ -325,6 +326,7 @@ function industryDay(original, actual = false) {
     ) * 0.12,
   );
   f.payroll = b.closed ? 0 : b.type === "pickup" ? pointPay(o) : wages;
+  f.payroll+=(f.executives||0)+(f.storeWages||0);
   f.expenses = o.spent;
   f.depreciation = depreciation;
   f.cashDelta = f.revenue - f.cost - f.fixed - f.tax + f.principal;

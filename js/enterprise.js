@@ -344,7 +344,15 @@ industries.logistics = {
         f.incident = "Задержка доставки";
         return true;
       }
-      if (roll(i + 11) < 0.05) damage += r.insured ? 20000 : 260000;
+      const loss=roll(i+11)<.05?(r.insured?20000:260000):0;
+      damage+=loss;
+      if(r.direct!=null){
+        const row=(o.routeStats??=Array.from({length:3},()=>({count:0,late:0,received:0,cost:0})))[r.route];
+        row.count+=r.count;
+        if(r.late)row.late+=r.count;
+        row.received+=Math.round(r.pay*(r.late?.75:1));
+        row.cost+=r.direct+loss;
+      }
       f.revenue += r.pay * (r.late ? 0.75 : 1);
       f.volume += r.count;
       return false;
@@ -390,6 +398,7 @@ industries.logistics = {
       for (const t of selected) t.mileage += days;
       o.runs.push({
         end: d + days,
+        direct:count*(days*(30000+route*8000)+o.insurance*15500+o.back*9500),
         count,
         pay,
         insured: !!o.insurance,

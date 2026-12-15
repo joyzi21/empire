@@ -147,7 +147,7 @@ function companyOffer(type, index) {
         prices: { auto: p.price },
         listed: [],
         repaired: true,
-        arrivalDay: state.day,
+        arrivalDay: Math.max(1,(period-1)*COMPANY_REFRESH+1),
       },
     ];
     b.stockValue = p.cost;

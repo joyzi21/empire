@@ -99,7 +99,7 @@ function produce({ b, o, d, roll, f }) {
         } else {
           const n = Math.min(room[i], missing(l));
           const redo =
-            n >= 50 ? Math.floor(n * Math.max(0, 88 - l.quality) * 0.0006) : 0;
+            n >= 50 ? Math.floor(n * Math.max(0, 88 - l.quality - 2*executiveSkill(h,3)) * 0.0006) : 0;
           room[i] -= n;
           l.today = n - redo;
           l.rework += redo;
