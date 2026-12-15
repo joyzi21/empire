@@ -98,3 +98,11 @@ test("IT capacity rejects only new users", () => {
   );
   assert.ok(r("day();o.clients>300"));
 });
+test("club program locked until scheduled show", () => {
+  const r = setup("club");
+  assert.ok(
+    r("act('build')&&act('set-when-1')&&act('book')&&!act('set-admission-2')"),
+  );
+  assert.ok(r("day();day();o.booked&&!b.last.revenue"));
+  assert.ok(r("day();!o.booked&&o.shows[0].n>0"));
+});

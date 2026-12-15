@@ -511,6 +511,18 @@ industries.club = {
     production: 0,
   },
   options: [
+    [
+      "admission",
+      "Билеты",
+      ["Стандарт", "Ранние −25%", "Премиум +40%"],
+      (o) => o.booked,
+    ],
+    [
+      "when",
+      "Дата",
+      ["Сегодня", "Через 2 дня", "Через неделю"],
+      (o) => o.booked,
+    ],
     ["venue", "Клуб", ["Лофт · 180", "Центр · 350"], (o) => o.sites],
     ["theme", "Программа", ["Диджей", "Рейв", "Концерт"], (o) => o.booked],
     ["ad", "Продвижение", ["Афиша", "Кампания"], (o) => o.booked],
@@ -521,7 +533,7 @@ industries.club = {
       "build",
       "Ремонт площадки",
       380000 * (1 + o.venue),
-      o.sites < b.level,
+      !o.sites,
       () => o.sites++,
       "asset",
     );
@@ -529,6 +541,7 @@ industries.club = {
     const budget = nightCost(o);
     add("book", "Забронировать артиста", budget, o.sites && !o.booked, () => {
       o.budget = budget;
+      o.showDay = state.day + [0, 2, 7][o.when];
       o.booked = 1;
     });
     add(
@@ -565,15 +578,30 @@ industries.club = {
         (1 + 0.5 * o.ad + 0.1 * o.sound + 0.25 * !!o.services.eventrent) *
         (roll(8) < 0.2 ? 0.5 : 1),
     );
-    const n = o.booked ? Math.min(cap, audience) : 0;
-    const tickets = n * (1500 + o.theme * 400),
+    const due = o.booked && (!o.showDay || d >= o.showDay),
+      factor = [1, 0.75, 1.4][o.admission];
+    const forecastN = Math.min(
+      cap,
+      Math.round(audience * marketWillingness(factor, 1)),
+    );
+    const n = due ? forecastN : 0;
+    const tickets = Math.round(n * (1500 + o.theme * 400) * factor),
       bar = Math.min(n, Math.floor(190 * staff(1))) * 820,
       vip = o.vip * Math.min(10, Math.floor(n / 22)) * 6500;
     f.volume = n;
     f.revenue = tickets + bar + vip;
     f.cost += bar * 0.36 + 210 * n;
     f.fixed += o.sites * (15000 + o.venue * 12000) + o.sound * 1200;
-    if (o.booked) {
+    if (due) {
+      (o.shows ??= []).unshift({
+        day: d,
+        tickets,
+        bar,
+        vip,
+        n,
+        net: Math.round(f.revenue - o.budget - f.fixed - bar * 0.36 - 210 * n),
+      });
+      o.shows.length = Math.min(30, o.shows.length);
       o.nights++;
       if (f.revenue < o.budget + f.fixed + bar * 0.36 + 210 * n)
         f.incident = "Вечер не окупился";
@@ -583,9 +611,11 @@ industries.club = {
       "Бюджет программы": money(o.budget),
       "Порог посещаемости": Math.ceil(
         (f.fixed + (o.budget || nightCost(o))) /
-          (1500 + o.theme * 400 + 820 * 0.64 - 210),
+          ((1500 + o.theme * 400) * factor + 820 * 0.64 - 210),
       ),
-      "Результат события": o.booked
+      "Ожидается при показе сегодня": forecastN,
+      Дата: o.booked ? o.showDay || d : "—",
+      "Результат события": due
         ? signed(f.revenue - o.budget - f.fixed - bar * 0.36 - 210 * n)
         : "—",
       "Спрос / вместимость": audience + " / " + cap,
@@ -595,7 +625,7 @@ industries.club = {
       Столы: money(vip),
       Событий: o.nights,
     };
-    o.booked = o.budget = 0;
+    if (due) o.booked = o.budget = o.showDay = 0;
   },
 };
 function nightCost(o) {
