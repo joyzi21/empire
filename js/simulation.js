@@ -19,7 +19,7 @@ function change(amount, text) {
   state.cash += Math.round(amount);
   log(text, Math.round(amount));
 }
-const cat = (id) => CATALOG.find((x) => x.id === id),
+const cat = (id) => ALL_BUSINESSES.find((x) => x.id === id),
   prod = (id) => PRODUCTS.find((x) => x.id === id) || PRODUCTS[0],
   supplier = (id) => SUPPLIERS.find((x) => x.id === id) || SUPPLIERS[0],
   platform = (id) => PLATFORMS.find((x) => x.id === id) || PLATFORMS[0],
@@ -101,7 +101,7 @@ function servicePrice(b) {
 }
 function gates(c) {
   if (c.id === "eventrent") return { day: 18, experience: 8 };
-  const i = CATALOG.indexOf(c);
+  const i = ALL_BUSINESSES.indexOf(c);
   if (c.id === "seller") return { day: 1, experience: 0 };
   return {
     day: i < 2 ? 1 : i < 5 ? 12 : i < 9 ? 30 : i < 13 ? 60 : i < 17 ? 100 : 160,
@@ -110,13 +110,13 @@ function gates(c) {
   };
 }
 function openingCost(c) {
-  return DEV && c.id === "bank" ? 0 : c.cost;
+  return c.cost;
 }
 function openingReserve(c) {
   return Math.ceil(c.cost * 0.2);
 }
 function eligible(c) {
-  if (DEV && c.id === "bank") return true;
+  if (!CATALOG.includes(c)) return false;
   const g = gates(c);
   return (
     (DEV ||
@@ -787,9 +787,7 @@ function startBusiness(id) {
   change(-openingCost(c), "Открытие: " + c.name);
   const p = PRODUCTS[0];
   const reserve = openingReserve(c);
-  if (DEV && id === "bank") {
-    change(0, "DEV: стартовый резерв банка предоставлен");
-  } else change(-reserve, "Стартовый капитал: " + c.name);
+  change(-reserve, "Стартовый капитал: " + c.name);
   const b = makeBusiness(id, state.nextId++, reserve);
   state.businesses.push(b);
   save();

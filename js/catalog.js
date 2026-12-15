@@ -53,7 +53,7 @@ const paths = {
 };
 const icon = (k) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[k] || paths.business}</svg>`;
-const CATALOG = [
+const ALL_BUSINESSES = [
   [
     "resale",
     "Перепродажа автомобилей",
@@ -214,7 +214,7 @@ const CATALOG = [
     1000000000,
     42000000,
     "bank",
-    "Виртуальные финансовые услуги.",
+    "Лицензия, капитал, вклады и кредитные риски.",
   ],
   [
     "oil",
@@ -223,7 +223,7 @@ const CATALOG = [
     5000000000,
     200000000,
     "factory",
-    "Промышленная добыча и энергоресурсы.",
+    "Строительство и эксплуатация электростанций.",
   ],
   [
     "eventrent",
@@ -233,6 +233,15 @@ const CATALOG = [
     0,
     "music",
     "Звук и свет для мероприятий. Управляй парком и сроками брони.",
+  ],
+  [
+    "orbit",
+    "Орбита · игровой оператор",
+    "Развлечения",
+    80000000,
+    0,
+    "globe",
+    "Виртуальные клиенты, выплаты и резервы. Только симуляция.",
   ],
 ].map(([id, name, category, cost, base, icon, desc]) => ({
   id,
@@ -522,3 +531,6 @@ const pickupNetwork = (b) =>
     PICKUP_NETWORKS.find((x) => x.id === b.pvzNetwork) || PICKUP_NETWORKS[0],
   pickupZone = (b) =>
     PICKUP_ZONES.find((x) => x.id === b.pvzZone) || PICKUP_ZONES[0];
+
+const retired = new Set(["webshop", "cafe", "restaurant", "dealer"]);
+const CATALOG = ALL_BUSINESSES.filter((c) => !retired.has(c.id));

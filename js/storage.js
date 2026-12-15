@@ -45,7 +45,7 @@ function decodeSave(raw) {
     x.businesses.some(
       (b) =>
         !b ||
-        !CATALOG.some(
+        !ALL_BUSINESSES.some(
           (c) => c.id === (b.type === "drop" ? "seller" : b.type),
         ) ||
         !Number.isSafeInteger(b.id) ||

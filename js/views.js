@@ -45,7 +45,7 @@ function chart() {
 function businessRow(b) {
   const f = forecast(b),
     c = cat(b.type);
-  return `<div class="list-row">${tileIcon(c.icon)}<div class="copy"><b>${esc(b.name)}</b><small>Счёт: ${money(b.account || 0)}</small><small>Ур. ${b.level} · ${b.closed ? "Приостановлен" : c.category}</small></div><div class="value ${f.profit >= 0 ? "positive" : "negative"}">${signed(f.profit)}<div class="tiny muted">/ день, прогноз</div></div>${btn("→", "detail:" + b.id, "secondary")}</div>`;
+  return `<div class="list-row">${tileIcon(c.icon)}<div class="copy"><b>${esc(b.name)}</b><small>Счёт: ${money(b.account || 0)}</small><small>Ур. ${b.level} · ${b.closed ? "Приостановлен" : retired.has(b.type) ? "Архив · сохранён действующий бизнес" : c.category}</small></div><div class="value ${f.profit >= 0 ? "positive" : "negative"}">${signed(f.profit)}<div class="tiny muted">/ день, прогноз</div></div>${btn("→", "detail:" + b.id, "secondary")}</div>`;
 }
 function liquiditySummary() {
   const job = JOBS.find((j) => j.id === state.job),
@@ -191,11 +191,9 @@ function businesses() {
     )
       .map(
         (c) =>
-          `<div class="tile"><div class="tile-top">${tileIcon(c.icon)}<span class="tag ${eligible(c) ? "good" : ""}">${eligible(c) ? "Доступно" : c.category}</span></div><h3>${c.name}</h3><p>${c.desc}</p><div class="cost">${money(openingCost(c))}</div><p>${DEV && c.id === "bank" ? "DEV: бесплатное открытие и стартовый резерв" : `Резерв ${money(openingReserve(c))} · с дня ${gates(c).day} · опыт ${gates(c).experience} дн.`}</p>${btn("Открыть", "start:" + c.id, "primary", !eligible(c))}</div>`,
+          `<div class="tile"><div class="tile-top">${tileIcon(c.icon)}<span class="tag ${eligible(c) ? "good" : ""}">${eligible(c) ? "Доступно" : c.category}</span></div><h3>${c.name}</h3><p>${c.desc}</p><div class="cost">${money(openingCost(c))}</div><p>${`Резерв ${money(openingReserve(c))} · с дня ${gates(c).day} · опыт ${gates(c).experience} дн.`}</p>${btn("Открыть", "start:" + c.id, "primary", !eligible(c))}</div>`,
       )
-      .join(
-        "",
-      )}</div>${section("Дополнения")}<div class="grid two"><div class="tile locked"><div class="tile-top">${tileIcon("lock")}<span class="tag lock">DLC · концепция</span></div><h3>Entertainment</h3><p>Управление вымышленной развлекательной компанией, включая симуляцию бизнеса онлайн-казино. Без ставок и выигрышей.</p>${btn("Пока недоступно", "noop", "secondary", true)}</div><div class="tile locked">${tileIcon("globe")}<h3>Global Trade</h3><p>Новые международные рынки и производственные цепочки.</p>${btn("В разработке", "noop", "secondary", true)}</div></div>`
+      .join("")}</div>`
   );
 }
 function options(items, value, label) {

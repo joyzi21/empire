@@ -182,7 +182,7 @@ function companyOffers() {
             state.businesses.reduce((n, b) => Math.max(n, b.age || 0), 0),
           ) >= gates(c).experience)),
   )
-    .map((c) => companyOffer(c.id, CATALOG.indexOf(c)))
+    .map((c) => companyOffer(c.id, ALL_BUSINESSES.indexOf(c)))
     .filter((o) => !purchased.has(o.key));
 }
 function companyBuy(key, expected) {

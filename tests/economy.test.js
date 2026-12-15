@@ -1,23 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const vm = require("node:vm");
-const fs = require("node:fs");
-function game(dev = true) {
-  const ctx = vm.createContext({
-    window: {},
-    document: { addEventListener() {} },
-    localStorage: { getItem: () => null },
-  });
-  const run = (s) => vm.runInContext(s, ctx);
-  for (const [, file] of fs
-    .readFileSync("index.html", "utf8")
-    .matchAll(/src="(js\/[^"]+)"/g)) {
-    if (file === "js/app.js") break;
-    run(fs.readFileSync(file, "utf8"));
-    if (file === "js/catalog.js") ctx.window.EMPIRE_DEV = dev;
-  }
-  return run;
-}
+const game = require("./game");
 test("wage and business discount", () => {
   const run = game();
   assert.equal(run("dailyWage(JOBS[0])"), 1000);
@@ -66,4 +49,24 @@ test("legacy v1 defaults and mode isolation", () => {
   assert.throws(() =>
     run('decodeSave(JSON.stringify({...legacy,saveMode:"play"}))'),
   );
+});
+
+test("retirement preserves ownership and prevents new purchases", () => {
+  const run = game();
+  const old = JSON.stringify(require("./v028.json"));
+  run("state=decodeSave(" + JSON.stringify(old) + ")");
+  assert.equal(run("state.businesses.length"), 20);
+  assert.equal(
+    run(
+      "[...retired].every(id=>!eligible(cat(id)) && !companyOffers().some(o=>o.b.type===id))",
+    ),
+    true,
+  );
+  assert.equal(run("state.cash=1000000000;eligible(cat('bank'))"), false);
+  assert.equal(run("openingCost(cat('bank'))"), 1000000000);
+  for (const b of JSON.parse(old).businesses)
+    assert.equal(
+      run("companyAssets(state.businesses.find(b=>b.id===" + b.id + "))"),
+      run("companyAssets(" + JSON.stringify(b) + ")"),
+    );
 });
