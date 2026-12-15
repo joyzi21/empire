@@ -133,6 +133,12 @@ function checkRegisters(b, list) {
   }
   if (o.house) {
     const h = o.house;
+    if(h.smm!=null)ok(typeof h.smm.enabled==="boolean"&&[0,1,2].includes(h.smm.tier)&&[0,1,2].includes(h.smm.focus)&&[h.smm.spent,h.smm.gained,h.smm.posts].every(nat));
+    if(h.ambassadors!=null)ok(rows(h.ambassadors,x=>brandAmbassadors[x.kind]&&[0,1,2].includes(x.channel)&&[x.remaining,x.spent,x.gained].every(nat)&&x.remaining<=brandAmbassadors[x.kind][3]));
+    if(h.markets!=null)ok(Array.isArray(h.markets)&&h.markets.every(i=>[1,2,3].includes(i))&&new Set(h.markets).size===h.markets.length);
+    if(h.retail!=null)ok(rows(h.retail,r=>brandStoreTypes[r.kind]&&typeof r.name==="string"&&typeof r.open==="boolean"&&[r.sold,r.revenue,r.expense].every(nat))&&h.retail.length<=100);
+    if(h.creativeDirector!=null)ok(typeof h.creativeDirector==="boolean");
+    if(h.commercialDirector!=null)ok(typeof h.commercialDirector==="boolean");
     if(h.history!=null) ok(rows(h.history,r=>[r.day,r.followers,r.fans,r.awareness,r.heat].every(nat)&&nat(r.revenue)&&Number.isSafeInteger(r.profit))&&h.history.length<=100);
     ok(
       positioning[h.position] &&
@@ -163,6 +169,7 @@ function checkRegisters(b, list) {
           releases[d.mode] &&
           nat(d.launch) &&
           Number.isSafeInteger(d.profit) &&
+          (d.collab==null || [0,1,2,3].includes(d.collab)) &&
           (d.paidPreorders==null || typeof d.paidPreorders==="boolean") &&
           (!d.paidPreorders || [d.preReceived,d.preRefunded,d.preFulfilled,d.pre].every(nat)) &&
           rows(

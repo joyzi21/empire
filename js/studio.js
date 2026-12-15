@@ -35,6 +35,85 @@ function brandLead(item, qty, mode) {
   const p = productionOptions[mode];
   return p[2] + item.fabric + (mode === 0 ? Math.floor(qty / p[1]) : Math.ceil(qty / p[1]));
 }
+// Expansion contracts and locations are fictional game models, not real businesses.
+const brandMarkets=[
+  ["Домашний рынок",0,0,120000,900],
+  ["Соседние страны",2500000,12000,180000,600],
+  ["Европа",18000000,65000,650000,1600],
+  ["Азия",45000000,130000,1300000,2600],
+];
+const brandAmbassadors=[
+  ["Нишевый автор",35000,2500,20,90],
+  ["Музыкант / артист",300000,22000,30,600],
+  ["Международное лицо",2500000,150000,40,3000],
+];
+const brandStoreTypes=[
+  ["Шоурум",180000,2200,35],
+  ["Магазин",900000,9500,120],
+  ["Флагман",6000000,40000,380],
+];
+const brandCollabs=[
+  ["Независимая студия",8500,1],
+  ["Локальный бренд",120000,1.16],
+  ["Крупная марка",1500000,1.32],
+  ["Международный партнёр",10000000,1.55],
+];
+const brandMarketIds=h=>[0,...(h.markets||[])];
+function brandMarketCapacity(b,d=state.day) {
+  const h=b.op.house, fans=activeFans(h), ids=brandMarketIds(h);
+  const reachable=sumBy(ids,i=>brandMarkets[i][3]);
+  const penetration=1-Math.exp(-fans/Math.max(1,reachable*.28));
+  const competition=1+.13*(1+Math.sin(d*.08))+
+    .10*state.businesses.filter(x=>x.id!==b.id&&x.type==="fashion"&&!x.closed).length;
+  // Small brands retain their opening demand; large brands compete for finite traffic.
+  return {reachable,competition, daily:Math.max(25,Math.floor(sumBy(ids,i=>brandMarkets[i][4])*
+    (.14+.86*penetration)*(.55+.45*h.awareness/100)/competition))};
+}
+function brandOrganic(b, channel, index, d) {
+  const o=b.op,h=o.house,s=h.social[channel],plan=campaigns[index];
+  const growth=Math.ceil(plan[2]*(1+.15*o.team[0]+o.skill*.08)*
+    (s.last===d-1?1.25:1)*(h.target===channel?1.3:1)*
+    (.65+b.reputation/100)*(1+h.awareness/150)*positioning[h.position][4]);
+  s.followers+=growth;s.last=d;s.lastGrowth=growth;s.lastGrowthDay=d;
+  s.engagement=clamp(s.engagement+3+(index===5?7:0),5,75);
+  h.heat=Math.min(120,h.heat+(index===4?25:10));
+  h.awareness=Math.min(100,h.awareness+Math.ceil(growth/30));
+  o.audience+=growth;
+  return growth;
+}
+function brandTeamDay(b,f,d) {
+  const o=b.op,h=o.house;
+  const affordable=cost=>b.account-f.fixed-f.cost>=cost;
+  if(h.creativeDirector) f.fixed+=18000;
+  if(h.commercialDirector) f.fixed+=24000;
+  if(h.smm?.enabled) {
+    const fee=[1800,6500,18000][h.smm.tier];
+    if(affordable(fee)) {
+      f.fixed+=fee;
+      for(let i=0;i<=h.smm.tier;i++){
+        const a=h.smm.focus===1?4:h.smm.focus===2?5:0;
+        if(h.social[i].last!==d&&affordable(campaigns[a][1])){
+          f.fixed+=campaigns[a][1];
+          h.smm.spent+=campaigns[a][1];
+          h.smm.gained+=brandOrganic(b,i,a,d);
+          h.smm.posts++;
+        }
+      }
+      h.smm.spent+=fee;
+    }
+  }
+  for(const x of h.ambassadors||[]){
+    if(!x.remaining)continue;
+    const p=brandAmbassadors[x.kind];
+    if(!affordable(p[2])){x.paused=true;continue}
+    x.paused=false;f.fixed+=p[2];x.spent+=p[2];x.remaining--;
+    const channel=h.social[x.channel],growth=Math.max(1,Math.floor(p[4]*(.65+b.reputation/100)/(1+channel.followers/300000)));
+    channel.followers+=growth;o.audience+=growth;x.gained+=growth;
+    h.heat=Math.min(120,h.heat+8);h.awareness=Math.min(100,h.awareness+1);
+  }
+  f.fixed+=sumBy(h.markets||[],i=>brandMarkets[i][2]);
+  f.fixed+=sumBy(h.retail||[],r=>r.open?brandStoreTypes[r.kind][2]:0);
+}
 function brandPaidGrowth(b, channel, budget, goal) {
   const h = b.op.house, s = h.social[channel];
   // Diminishing returns, audience fit and engagement. Paid reach is not sales.
@@ -170,6 +249,45 @@ function studioAction(b, id, v) {
   }
   const [action, index] = id.split("-"),
     p = h.products[+index];
+  if(action==="smm"){
+    if(!validInt(v.smmTier,0,2)||!validInt(v.smmFocus,0,2)||b.closed||
+      v.smmTier>Math.min(2,b.level-1)||!transact(b, [12000,50000,180000][v.smmTier],"Настройка SMM"))return false;
+    h.smm={enabled:true,tier:v.smmTier,focus:v.smmFocus,spent:0,gained:0,posts:0};
+    return "SMM-отдел запущен";
+  }
+  if(action==="stopsmm"&&h.smm?.enabled){h.smm.enabled=false;return "SMM отключён"}
+  if(action==="director"){
+    const key=["creativeDirector","commercialDirector"][+index];
+    if(!key||b.closed)return false;
+    if(h[key]){h[key]=false;return "Директор уволен"}
+    if(b.level<3||!transact(b,120000,"Найм директора"))return false;
+    h[key]=true;return "Директор нанят";
+  }
+  if(action==="ambassador"){
+    const p=brandAmbassadors[v.ambassadorKind];
+    if(!p||!validInt(v.ambassadorChannel,0,2)||b.level<v.ambassadorKind+1||
+      (h.ambassadors||[]).filter(x=>x.remaining).length>=3||
+      !transact(b,p[1],"Контракт · "+p[0]))return false;
+    (h.ambassadors??=[]).push({kind:v.ambassadorKind,channel:v.ambassadorChannel,remaining:p[3],spent:p[1],gained:0});
+    return "Контракт подписан";
+  }
+  if(action==="market"){
+    const i=+index,p=brandMarkets[i];
+    if(!p||i===0||b.level<Math.min(5,i+2)||(h.markets||[]).includes(i)||
+      !transact(b,p[1],"Выход на рынок · "+p[0],"asset"))return false;
+    (h.markets??=[]).push(i);return "Рынок открыт";
+  }
+  if(action==="retail"){
+    const p=brandStoreTypes[v.retailKind];
+    if(!p||b.level<v.retailKind+2||!v.retailName||(h.retail||[]).length>=100||
+      !transact(b,p[1],"Открытие · "+v.retailName,"asset"))return false;
+    (h.retail??=[]).push({kind:v.retailKind,name:v.retailName,open:true,sold:0,revenue:0,expense:0});
+    return "Точка открыта";
+  }
+  if(action==="retailtoggle"){
+    const r=h.retail?.[+index];if(!r||b.closed)return false;
+    r.open=!r.open;return r.open?"Точка открыта":"Точка приостановлена";
+  }
   if (action === "campaign") {
     const s = h.social[v.paidChannel];
     if (!s || b.closed || s.campaign?.remaining ||
@@ -191,23 +309,7 @@ function studioAction(b, id, v) {
       plan = campaigns[index];
     if (!plan || !s || s.last === state.day || !transact(b, plan[1], plan[0]))
       return false;
-    const growth = Math.ceil(
-      plan[2] *
-        (1 + 0.15 * o.team[0] + o.skill * 0.08) *
-        (s.last === state.day - 1 ? 1.25 : 1) *
-        (h.target === v.media ? 1.3 : 1) *
-        (0.65 + b.reputation / 100) *
-        (1 + h.awareness / 150) *
-        positioning[h.position][4],
-    );
-    s.followers += growth;
-    s.last = state.day;
-    s.lastGrowth = growth;
-    s.lastGrowthDay = state.day;
-    s.engagement = clamp(s.engagement + 3 + (+index === 5 ? 7 : 0), 5, 75);
-    h.heat = Math.min(120, h.heat + (+index === 4 ? 25 : 10));
-    h.awareness = Math.min(100, h.awareness + Math.ceil(growth / 30));
-    o.audience += growth;
+    const growth=brandOrganic(b,v.media,+index,state.day);
     h.pendingAds = (h.pendingAds || 0) + plan[1];
     return "Новые подписчики · " + growth;
   }
@@ -246,6 +348,7 @@ function studioAction(b, id, v) {
         ? p.quality + 12
         : 58 +
             11 * p.fabric +
+            (h.creativeDirector?10:0) +
             o.skill * 4 +
             Math.floor(noise(state.day, +index + 1) * 13),
       1,
@@ -313,8 +416,10 @@ function studioAction(b, id, v) {
       !validInt(v.channelBrand, 0, Math.min(3, o.store + 1))
     )
       return false;
+    const collab=v.mode===5?(v.collab??0):0;
+    if(!validInt(collab,0,brandCollabs.length-1)||(v.mode===5&&b.level<collab+1))return false;
     const cost = sumBy(lines, (x) => x.qty * x.unit),
-      ad = v.budget + (v.mode === 5 ? 8500 : 0);
+      ad = v.budget + (v.mode === 5 ? brandCollabs[collab][1] : 0);
     const units = sumBy(lines, (x) => x.qty);
     if (factory && factory.op.fabric < units) return false;
     if (action === "quote") return cost + ad;
@@ -338,6 +443,7 @@ function studioAction(b, id, v) {
       mode: v.mode,
       launch,
       productionMode: mode,
+      collab,
       channel: v.channelBrand,
       marketing: ad + (h.pendingAds || 0),
       development,
@@ -383,10 +489,16 @@ function brandDay(ctx) {
   for (const s of h.social)
     if (d - s.last > 3) s.engagement = Math.max(6, s.engagement - 1);
   h.heat = Math.max(0, h.heat - 3);
+  brandTeamDay(b,f,d);
   brandCampaignDay(b, f);
+  const market=brandMarketCapacity(b,d);
   const live = h.drops.filter((x) => !x.end && d >= x.launch);
-  let capacity = Math.floor(staff(1) * 28) * (1 + o.store),
-    success = 0;
+  const baseCapacity=Math.floor(staff(1)*28)*(1+o.store)*(h.commercialDirector?1.18:1);
+  const stores=(h.retail||[]).filter(r=>r.open);
+  const retailCapacity=sumBy(stores,r=>brandStoreTypes[r.kind][3]);
+  let capacity=Math.floor(baseCapacity+retailCapacity),marketLeft=market.daily,success=0,onlineRemaining=Math.floor(baseCapacity);
+  const retailRemaining=stores.map(r=>brandStoreTypes[r.kind][3]);
+  for(const r of stores)r.expense+=brandStoreTypes[r.kind][2];
   for (const drop of h.drops.filter((x) => !x.end).sort((a,b)=>
     Number(b.paidPreorders&&b.pre>0)-Number(a.paidPreorders&&a.pre>0))) {
     if (d < drop.launch) {
@@ -420,7 +532,8 @@ function brandDay(ctx) {
     if (o.manager && age >= 10 && drop.mode !== 6) drop.discount = true;
     const access = [1, age < 2 ? 0.68 : 1, 1, 1, 0.9, 1.5, 0.8][drop.mode];
     const promo =
-      1 + Math.log1p(drop.marketing / 3800) * 0.28 + drop.anticipation / 150;
+      (1 + Math.log1p(drop.marketing / 3800) * 0.28 + drop.anticipation / 150)*
+      (drop.mode===5?brandCollabs[drop.collab??0][2]:1);
     const fade = drop.mode === 6 ? 1 : 1 / (1 + 0.24 * age);
     let units = 0,
       returns = 0;
@@ -441,6 +554,7 @@ function brandDay(ctx) {
       const paidOrders=drop.paidPreorders?Math.min(capacity,line.reserved||0):0;
       const orders = paidOrders+Math.min(
         capacity-paidOrders,
+        marketLeft,
         line.qty-line.sold-(line.reserved||0),
         target,
         privateSale ? (drop.earlyLeft ?? activeFans(h)) : Infinity,
@@ -448,6 +562,7 @@ function brandDay(ctx) {
       if (privateSale)
         drop.earlyLeft = (drop.earlyLeft ?? activeFans(h)) - orders;
       capacity -= orders;
+      marketLeft=Math.max(0,marketLeft-(orders-paidOrders));
       drop.pre = Math.max(0, drop.pre - (drop.paidPreorders?paidOrders:orders));
       const ret = Math.min(
           orders,
@@ -475,6 +590,18 @@ function brandDay(ctx) {
       f.revenue += rev;
       f.cost += cost;
       f.volume += sold;
+      // Allocate the same orders to distribution channels, never new revenue.
+      const onlineOrders=Math.min(onlineRemaining,orders);
+      onlineRemaining-=onlineOrders;
+      let routed=onlineOrders,retailOrders=orders-onlineOrders;
+      for(let j=0;j<stores.length&&retailOrders>0;j++){
+        const take=Math.min(retailRemaining[j],retailOrders);
+        retailRemaining[j]-=take;retailOrders-=take;
+        if(!take)continue;
+        stores[j].sold+=Math.round(sold*(routed+take)/orders)-Math.round(sold*routed/orders);
+        stores[j].revenue+=Math.round(rev*(routed+take)/orders)-Math.round(rev*routed/orders);
+        routed+=take;
+      }
     }
     drop.returns += returns;
     const buyers = Math.round(
@@ -508,6 +635,8 @@ function brandDay(ctx) {
     "Продано за день": f.volume,
     "Постоянные клиенты": o.loyal,
     "В продаже": live.length,
+    "Потенциал рынка / день": market.daily,
+    "Розничные точки": stores.length,
   };
   if (success < 0)
     f.incident = "Возвраты ухудшают репутацию. Доработай образец.";
@@ -580,6 +709,7 @@ function brandDesk(b) {
           ["calendar", "Календарь"],
           ["archive", "Коллекции"],
           ["staff", "Студия"],
+          ["expansion", "Экспансия"],
         ]
       : [["create", "Запуск"]],
     (tab) => {
@@ -613,6 +743,22 @@ function brandDesk(b) {
         );
       if (tab === "overview") return brandDashboard(b);
       if (tab === "calendar") return brandCalendar(b);
+      if(tab==="expansion"){
+        const m=brandMarketCapacity(b);
+        return card("Рынок и конкуренция",
+          line("Доступная аудитория",m.reachable.toLocaleString("ru-RU"))+
+          line("Потенциал обычных заказов в день",m.daily)+
+          line("Давление конкуренции",Math.round((m.competition-1)*100)+"%")+
+          note("Охват и узнаваемость повышают долю рынка, но спрос не бесконечен. Новые территории расширяют потенциальный рынок.")+
+          brandMarkets.map((p,i)=>card(p[0],line("Потенциальная аудитория",p[3])+line("Расходы в день",money(p[2]))+
+            (brandMarketIds(h).includes(i)?note("Освоен"):doBtn("Выйти · "+money(p[1]),"market-"+i,b.level<Math.min(5,i+2))))).join(""))+
+          card("Розничная сеть",note("Каждая точка имеет собственную мощность и расходы. Продажи распределяются после основного канала; оборот не дублируется.")+
+            titleField("retailName","Название точки")+choice("retailKind","Формат",brandStoreTypes.map(p=>p[0]+" · "+money(p[1])+" · "+p[3]+" заказов/д."))+
+            doBtn("Открыть точку","retail")+
+            (h.retail||[]).map((r,i)=>card(r.name,line("Формат",brandStoreTypes[r.kind][0])+line("Статус",r.open?"Открыта":"Пауза")+
+              line("Продано изделий",r.sold)+line("Выручка",money(r.revenue))+line("Расходы содержания",money(r.expense))+
+              doBtn(r.open?"Приостановить":"Возобновить","retailtoggle-"+i,false,"secondary"))).join(""));
+      }
       if (tab === "staff")
         return (
           card(
@@ -622,6 +768,9 @@ function brandDesk(b) {
             ),
           ) +
           commandGroup(b, (c) => ["shop", "studio", "terms"].includes(c.id)) +
+          card("Руководители",note("Креативный директор улучшает новые образцы, коммерческий повышает мощность основной дистрибуции на 18%. Найм с 3-й стадии.")+
+            doBtn(h.creativeDirector?"Уволить креативного директора":"Креативный директор · 120 000 ₽ + 18 000 ₽/д.","director-0",!h.creativeDirector&&b.level<3)+
+            doBtn(h.commercialDirector?"Уволить коммерческого директора":"Коммерческий директор · 120 000 ₽ + 24 000 ₽/д.","director-1",!h.commercialDirector&&b.level<3))+
           teamDesk(b)
         );
       if (tab === "social")
@@ -648,6 +797,16 @@ function brandDesk(b) {
                 )
                 .join(""),
           ) +
+          card("SMM-отдел",note("Автоматические публикации каждый игровой день. Отдел оплачивает работу и контент, не дублируя ручную публикацию на том же канале.")+
+            choice("smmTier","Команда",["Фрилансер · 1 канал · 1 800 ₽/д.","Команда · 2 канала · 6 500 ₽/д.","Агентство · 3 канала · 18 000 ₽/д."],h.smm?.tier??0)+
+            choice("smmFocus","Стратегия",["Регулярные посты","Тизеры дропов","Встречи с аудиторией"],h.smm?.focus??0)+
+            doBtn("Запустить / перенастроить SMM","smm")+
+            (h.smm?line("Статус",h.smm.enabled?"Работает":"Отключён")+line("Публикации",h.smm.posts)+line("Новые подписчики",h.smm.gained)+line("Расходы",money(h.smm.spent))+
+            (h.smm.enabled?doBtn("Отключить","stopsmm",false,"secondary"):""):""))+
+          card("Амбассадоры",note("До трёх активных контрактов. Ежедневные расходы и прирост аудитории учитываются в расчёте дня.")+
+            choice("ambassadorKind","Партнёр",brandAmbassadors.map(p=>p[0]+" · "+money(p[1])+" + "+money(p[2])+"/д. · "+p[3]+" дн."))+
+            choice("ambassadorChannel","Канал",media)+doBtn("Подписать контракт","ambassador")+
+            (h.ambassadors||[]).filter(x=>x.remaining).map(x=>line(brandAmbassadors[x.kind][0],x.remaining+" дн. · +"+x.gained+" · "+money(x.spent)+(x.paused?" · пауза":""))).join(""))+
           card(
             "Контент · разовые действия",
             choice("media", "Канал", media) +
@@ -746,8 +905,9 @@ function brandDesk(b) {
             choice("production", "Производственный подрядчик", productionOptions.map(x => x[0] + " · до " + x[3] + " шт./модель")) +
             note("Большой заказ можно разместить на крупной фабрике или сети подрядчиков. Скорость оплачивается повышенной себестоимостью. Для своей фабрики выбери небольшой цех.") +
             choice("mode", "Механика", releases) +
+            choice("collab","Партнёр (только для коллаборации)",brandCollabs.map(p=>p[0]+" · "+money(p[1]))) +
             note(
-              "Ранний доступ на два дня только для активных поклонников. Предзаказ принимает 100% оплаты до релиза; при отгрузке выручка признаётся один раз, возвраты оплачиваются автоматически. Коллаборация стоит ещё 8 500 ₽. У постоянной коллекции спрос не затухает.",
+              "Ранний доступ на два дня только для активных поклонников. Предзаказ принимает 100% оплаты до релиза; при отгрузке выручка признаётся один раз, возвраты оплачиваются автоматически. Коллаборация увеличивает охват релиза; стоимость зависит от партнёра. У постоянной коллекции спрос не затухает.",
             ) +
             choice(
               "channelBrand",

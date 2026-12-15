@@ -37,3 +37,17 @@ test("brand calendar and paid preorders: advance liability, fulfillment and save
   assert.ok(r("decodeSave(JSON.stringify(state)).businesses[0].op.house.drops[0].preReceived===pd.preReceived"));
   assert.ok(r("while(state.day<=pd.launch)advance(true);pd.preFulfilled>0&&b.last.principal<0&&b.last.revenue>0&&pd.preReceived-pd.preRefunded-pd.preFulfilled*4000===brandPreorderDebt(o.house)"));
 });
+
+test("brand SMM and ambassadors grow audience only on settlement and charge operating costs", () => {
+  const r=setup();
+  assert.ok(r("cmd('smm',{smmTier:0,smmFocus:0})&&cmd('ambassador',{ambassadorKind:0,ambassadorChannel:0})"));
+  assert.ok(r("const beforeGrowth=o.audience;industryDay(b,false);o.audience===beforeGrowth&&o.house.smm.posts===0"));
+  assert.ok(r("advance(true);o.audience>beforeGrowth&&o.house.smm.posts===1&&o.house.ambassadors[0].remaining===19"));
+  assert.ok(r("cmd('stopsmm');advance(true);o.house.smm.posts===1&&decodeSave(JSON.stringify(state)).businesses.length===1"));
+});
+test("brand market access and retail capacity are gated and persist",()=>{
+  const r=setup();
+  assert.ok(r("!cmd('market-1')&&!cmd('retail',{retailKind:0,retailName:'Первый'})"));
+  assert.ok(r("b.level=5;const baseMarket=brandMarketCapacity(b).reachable;cmd('market-1')&&cmd('retail',{retailKind:0,retailName:'Первый'})&&brandMarketCapacity(b).reachable>baseMarket"));
+  assert.ok(r("cmd('retailtoggle-0')&&!o.house.retail[0].open&&decodeSave(JSON.stringify(state)).businesses.length===1"));
+});
