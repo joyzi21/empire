@@ -227,7 +227,7 @@ industries.factory = {
     ["shift", "Режим", ["Одна смена", "Сверхурочные"]],
   ],
   assets: (o) => o.fabric * 550 + o.wip,
-  lock: (o) => (o.order ? "Заказ в работе" : ""),
+  lock: (o) => (o.order || o.queued ? "Заказ в работе" : ""),
   actions(b, o, add) {
     add(
       "fabric",
@@ -264,6 +264,18 @@ industries.factory = {
           o.wip = n * 550;
         },
       );
+    add(
+      "queue",
+      "Следующий заказ · 250 шт. через 10 дней",
+      0,
+      o.order && !o.queued && o.fabric >= 250,
+      () => {
+        o.queued = state.day + 10;
+        o.fabric -= 250;
+        o.wip += 137500;
+      },
+      "stock",
+    );
     add(
       "line",
       "Новая линия",
@@ -311,12 +323,28 @@ industries.factory = {
           f.revenue =
             f.volume * (o.order === 250 ? 2040 : 1690) * (d > o.due ? 0.5 : 1);
           if (d > o.due) f.incident = "Просрочка · оплата снижена вдвое";
-          f.inventory = o.wip;
-          o.order = o.wip = o.stage = 0;
+          f.inventory = o.order * 550;
+          o.wip -= f.inventory;
+          (o.shipped ??= []).unshift({
+            day: d,
+            amount: o.order,
+            rejects: o.rejects,
+            revenue: f.revenue,
+            due: o.due,
+          });
+          o.shipped.length = Math.min(30, o.shipped.length);
+          o.order = o.stage = 0;
+          if (o.queued) {
+            o.order = o.remaining = 250;
+            o.due = o.queued;
+            o.queued = o.rejects = 0;
+          }
         } else o.remaining = o.order;
       }
     }
     f.metrics = {
+      "Мощность по стадиям, шт.": limits.join(" / "),
+      "В очереди до дня": o.queued || "—",
       "Свободная ткань": o.fabric + " м",
       Этап: o.order ? stages[o.stage] : "Нет заказа",
       "Осталось на этапе": o.remaining,

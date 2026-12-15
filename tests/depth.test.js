@@ -119,3 +119,14 @@ test("label retains masters after artist departure", () => {
     ),
   );
 });
+test("two factory orders keep separate fabric cost", () => {
+  const r = setup("factory");
+  assert.ok(
+    r("['pattern','fabric','order250','queue'].every(act)&&o.wip===275000"),
+  );
+  assert.ok(
+    r(
+      "for(let i=0;i<8;i++)day();!o.wip&&!o.fabric&&o.shipped.length===2&&b.results.reduce((n,x)=>n+x.inventory,0)===275000",
+    ),
+  );
+});
