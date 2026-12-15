@@ -272,6 +272,8 @@ function companyBuy(key, expected) {
   return true;
 }
 function saleRestriction(b) {
+  if (state.businesses.some((x) => x.parentId === b.id))
+    return "Сначала продай филиалы";
   if (opLock(b)) return opLock(b);
   if (b.account < 0) return "Сначала погаси отрицательный остаток";
   if (b.type === "ads" && agency(b).contracts.length)

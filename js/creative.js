@@ -366,7 +366,7 @@ industries.lounge = {
       "venue",
       "Ремонт и запуск",
       65000 * (1 + o.zone + o.interior),
-      o.venues < b.level,
+      !o.venues,
       () => o.venues++,
       "asset",
     );
@@ -481,6 +481,11 @@ industries.lounge = {
       "Залы / комплекты": o.venues + " / " + o.pipes,
       "Спрос / визиты": guests + " / " + served,
       "Загрузка столов": pct(served / (capacity || 1)),
+      "Оборотов на стол": (
+        served / Math.max(1, (8 + 6 * o.zone) * o.venues)
+      ).toFixed(1),
+      "Обслужено от спроса": guests ? pct(served / guests) : "—",
+      Отказано: guests - served,
       Визит: duration + " ч",
       Чек: money(ticket),
       "Постоянные гости": o.regular,

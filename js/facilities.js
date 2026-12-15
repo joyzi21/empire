@@ -1,0 +1,196 @@
+"use strict";
+// An outlet is a fully settled company in the same ledger. Capital is charged once.
+const territories = [
+  ["Областной центр", 1.22, 0.45],
+  ["Малый город", 0.83, 0.08],
+  ["Транспортный узел", 1.06, 0.22],
+];
+function relatedSites(b) {
+  const root = b.parentId || b.id;
+  return state.businesses.filter((x) => x.id === root || x.parentId === root);
+}
+function openSite(b, v) {
+  const c = cat(b.type),
+    fee = openingCost(c),
+    float = openingReserve(c);
+  if (
+    !industries[b.type].outlet ||
+    b.parentId ||
+    !b.op.wins ||
+    !validInt(v.region, 0, territories.length - 1) ||
+    !transact(b, fee + float, "Открытие филиала", "equity")
+  )
+    return false;
+  const x = makeBusiness(b.type, state.nextId++, float);
+  Object.assign(x, {
+    parentId: b.id,
+    region: v.region,
+    opened: state.day,
+    name: v.siteName || territories[v.region][0] + " №" + x.id,
+    invested: fee,
+  });
+  state.businesses.push(x);
+  recordCash(x, float, "Старт филиала", "equity");
+  return "Филиал открыт · настрой смену и оборудование";
+}
+function sitePanel(b) {
+  const c = cat(b.type),
+    sites = relatedSites(b),
+    rows = new Map();
+  const body = sites
+    .map((x) => {
+      const data = financeHistory(x).filter(
+        (r) => r.day < state.day && r.day >= state.day - 30,
+      );
+      for (const r of data) {
+        const row = rows.get(r.day) || { day: r.day, revenue: 0, profit: 0 };
+        row.revenue += r.revenue;
+        row.profit += r.profit;
+        rows.set(r.day, row);
+      }
+      return card(
+        x.name,
+        line(
+          x.parentId ? territories[x.region][0] : "Головная площадка",
+          x.closed ? "Пауза" : "Открыта",
+        ) +
+          line("Сотрудники", x.staff) +
+          line("Прибыль за 30 дн.", signed(sumBy(data, (r) => r.profit))) +
+          line("На счёте", money(x.account)) +
+          (x !== b ? btn("Управлять", "detail:" + x.id, "secondary") : ""),
+      );
+    })
+    .join("");
+  const data = [...rows.values()].sort((a, z) => a.day - z.day);
+  return (
+    card(
+      "Действующая сеть · 30 дней",
+      reportChart(data, "revenue", "Выручка", "#76a9fa") +
+        reportChart(data, "profit", "Чистая прибыль", "#72d6a5") +
+        line("Деньги на счетах", money(sumBy(sites, (x) => x.account))) +
+        note(
+          "Сумма результатов текущих площадок. Переводы между компаниями исключены. У каждой площадки свой штат, счёт и управление.",
+        ),
+    ) +
+    body +
+    (b.parentId
+      ? ""
+      : card(
+          "Новый филиал",
+          note(
+            "После первой прибыльной смены можно открыть филиал. Из средств фирмы на запуск уйдёт " +
+              money(openingCost(c)) +
+              ", ещё " +
+              money(openingReserve(c)) +
+              " поступит на счёт филиала. Спрос и прибавка к базовой аренде зависят от места.",
+          ) +
+            titleField("siteName", "Название филиала") +
+            choice(
+              "region",
+              "Территория",
+              territories.map(
+                ([s, q, r]) =>
+                  s +
+                  " · спрос ×" +
+                  q +
+                  " · +" +
+                  money(r * industries[b.type].fixed) +
+                  "/д.",
+              ),
+            ) +
+            doBtn(
+              "Открыть за " + money(openingCost(c) + openingReserve(c)),
+              "outlet",
+              !b.op.wins || b.account < openingCost(c) + openingReserve(c),
+            ),
+        ))
+  );
+}
+function registerDesk(
+  type,
+  first,
+  second,
+  group,
+  help,
+  expansion,
+  outlet = false,
+  extra = () => "",
+  manage = "",
+) {
+  const m = industries[type];
+  m.outlet = outlet;
+  m.expansion = expansion;
+  m.desk = (b) => {
+    const tabs = [
+      ["work", first],
+      ["prepare", second],
+      ["staff", "Команда"],
+    ];
+    if (outlet) tabs.push(["network", "Филиалы"]);
+    return workbench(b, tabs, (tab) => {
+      if (tab === "network") return sitePanel(b);
+      if (tab === "staff")
+        return (
+          teamDesk(b) +
+          card(
+            "Расширение",
+            note(manage) +
+              note(
+                "Открыто рынков · " +
+                  b.level +
+                  ". Каждый следующий даёт +32% базового спроса и +35% базовых постоянных расходов. Выход требует накопленной прибыли, обученной полной команды и успешных смен. Дни с прибылью и продажами · " +
+                  b.op.wins +
+                  ". Репутация · " +
+                  b.reputation,
+              ),
+          ) +
+          commandGroup(b, (c) => c.id === "scale" && b.level < 5)
+        );
+      const preparing = tab === "prepare";
+      return (
+        card(
+          preparing ? second : first,
+          note(help[+preparing]) + extra(b, preparing),
+        ) +
+        commandGroup(
+          b,
+          (c) =>
+            !/^(hire|fire|train$|repair$|manager$|scale$)/.test(c.id) &&
+            group.test(c.id) === preparing,
+        ) +
+        (b.last
+          ? card(
+              "Последняя смена",
+              Object.entries(b.last.metrics || {})
+                .map(([k, v]) => line(k, v))
+                .join("") +
+                line("Постоянные расходы", money(b.last.fixed)) +
+                line("В том числе зарплата", money(b.last.payroll)) +
+                line("Налог", money(b.last.tax)),
+            )
+          : "") +
+        metricCard(forecast(b))
+      );
+    });
+  };
+}
+registerDesk(
+  "lounge",
+  "Бронирования",
+  "Зал и запасы",
+  /^(venue|pipes|food|bar|tobacco|set-(zone|interior|supplier))/,
+  [
+    "До открытия отремонтируй зал и купи все три вида запасов. Бронь даёт четыре заявки. Выходные повышают спрос. Длинная смена стоит 3 500 ₽ в день. Управляющий бронирует столы за 600 ₽.",
+    "Площадка и интерьер фиксируются при ремонте. На визит нужна порция каждого вида. Кухня списывает 8% остатков в сутки. Премиальные закупки дороже на 30% и помогают вернуть гостей.",
+  ],
+  "Продвижение сети",
+  true,
+  (b, p) =>
+    p
+      ? line(
+          "Смеси / еда / напитки",
+          [b.op.tobacco, b.op.food, b.op.bar].join(" / "),
+        )
+      : line("Бронь на сегодня", b.op.booked) +
+        line("Пиковая смена", weekday(state.day) >= 5 ? "Да" : "Нет"),
+);

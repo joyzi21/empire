@@ -72,3 +72,20 @@ test("fleet borrowing, parking, service and local accounts", () => {
   assert.ok(r("cmd('permit',{city:1})&&cmd('move-0',{target0:1,move0:1})"));
   assert.ok(r("day();o.locations[0].profit+o.locations[1].profit===b.total"));
 });
+test("site investment, separate staff and parent sale lock", () => {
+  const r = setup("lounge");
+  assert.ok(r("state.nextId=2;!cmd('outlet',{region:0})"));
+  assert.ok(
+    r(
+      "o.wins++;const start=b.account;cmd('outlet',{region:0})&&start-b.account===2400000&&saleRestriction(b)",
+    ),
+  );
+  assert.ok(
+    r(
+      "const x=state.businesses[1];operate(x,'hire0')&&o.team[0]===1&&x.op.team[0]===2&&x.account===395400&&x.total===0",
+    ),
+  );
+  assert.ok(
+    r("day();decodeSave(JSON.stringify(state)).businesses[1].parentId===1"),
+  );
+});

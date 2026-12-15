@@ -201,7 +201,8 @@ function operationCommands(b) {
       ? "Отозвать управляющего"
       : "Делегировать · " + money(m.fixed * 0.3) + "/д.",
     0,
-    o.manager || (b.type === "seller" ? o.wins >= 5 : b.level >= 2),
+    o.manager ||
+      (m.expansion || b.type === "seller" ? o.wins >= 5 : b.level >= 2),
     () => (o.manager = !o.manager),
     "none",
     growth,
@@ -210,14 +211,16 @@ function operationCommands(b) {
   add(
     "scale",
     l < 5
-      ? stages[l] +
+      ? (m.expansion || "Выход на рынок") +
+          " · " +
+          stages[l] +
           " · " +
           l * 5 +
           " успешных дней, репутация " +
           (35 + l * 4) +
           ", навык " +
           l
-      : "Максимальный масштаб",
+      : "Все рынки освоены",
     capital * 0.3 * l,
     l < 5 &&
       o.wins >= l * 5 &&
@@ -258,10 +261,15 @@ function industryDay(original, actual = false) {
     1 +
     0.12 *
       state.businesses.filter(
-        (x) => x.type === b.type && x.id !== b.id && !x.closed,
+        (x) =>
+          x.type === b.type &&
+          x.id !== b.id &&
+          !x.closed &&
+          x.region === b.region,
       ).length;
   const demand =
-    (season *
+    ((b.parentId ? territories[b.region][1] : 1) *
+      season *
       (0.65 + b.reputation / 100) *
       (o.boost ? 1.25 : 1) *
       (1 + 0.32 * (l - 1)) *
@@ -283,7 +291,10 @@ function industryDay(original, actual = false) {
   const wages = sumBy(m.roles, ([, w], i) => w * o.team[i]);
   if (!b.closed) {
     f.fixed = Math.round(
-      m.fixed * (1 + 0.35 * (l - 1)) + (o.manager ? m.fixed * 0.3 : 0) + wages,
+      m.fixed *
+        (1 + (b.parentId ? territories[b.region][2] : 0) + 0.35 * (l - 1)) +
+        (o.manager ? m.fixed * 0.3 : 0) +
+        wages,
     );
     if (o.manager && o.wear >= 60 && b.account > cat(b.type).cost * 0.004) {
       o.wear = 0;

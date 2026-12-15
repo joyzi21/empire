@@ -166,10 +166,12 @@ document.addEventListener("click", (e) => {
     return deal(b, arg)
       ? finish("Расчёт выполнен")
       : toast("Условия изменились", true);
-  if (a === "op")
+  if (a === "op" && b?.op) {
+    const cmd = operationCommands(b).find((c) => c.id === arg);
     return operate(b, arg)
-      ? finish("Выполнено")
+      ? finish(cmd.label + (cmd.price ? " · −" + money(cmd.price) : ""))
       : toast("Проверь условия и баланс", true);
+  }
   if (b?.type === "eventrent" && a === "rent-buy") {
     const n = amount("#rentQty"),
       cost = n * RENT.unit,
