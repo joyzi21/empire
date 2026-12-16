@@ -141,6 +141,7 @@ function decodeSave(raw) {
   fresh.businesses.forEach((b) => {
     checkRegisters(b, fresh.businesses);
     checkOperation(b);
+    checkGoal(b, fresh.day);
     b.account ??= 0;
     b.age ??= 0;
     b.reputation ??= 35;

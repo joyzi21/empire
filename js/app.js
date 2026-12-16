@@ -118,6 +118,43 @@ document.addEventListener("click", (e) => {
     );
   }
   const b = state.businesses.find((x) => x.id === detailId);
+  if (b && supportsGoals(b)) {
+    if (a === "reserve-fund") {
+      const quote = companyReserve(b);
+      if (!quote || state.cash < quote.gap)
+        return toast("Проверь остаток и текущие расходы", true);
+      return confirmAction(
+        "Пополнить счёт компании?",
+        "Внести " + money(quote.gap) + " из личных средств в «" + b.name + "»?",
+        () => {
+          if (companyReserve(b)?.gap !== quote.gap || !ownerMove(b, quote.gap))
+            return toast("Сумма изменилась. Проверь счёт.", true);
+          finish("Перевод выполнен");
+        },
+      );
+    }
+    if (a === "goal-start" && ["0", "1"].includes(arg)) {
+      if (!beginGoal(b, Number(arg)))
+        return toast("Проверь счёт и текущую цель", true);
+      finish("Цель принята");
+      document.querySelector(".goal-guide")?.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    if (a === "goal-step") {
+      ui(b).tab = goalStep(b)[0];
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (a === "goal-cancel" && b.goal?.status === "active")
+      return confirmAction(
+        "Отменить цель?",
+        "Текущий прогресс будет потерян. Деньги и репутация сохранятся.",
+        () => {
+          if (cancelGoal(b)) finish("Цель отменена");
+        },
+      );
+  }
   if (a === "convert" && b)
     return confirmAction(
       "Перейти на отраслевые правила?",

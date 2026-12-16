@@ -1,5 +1,5 @@
 "use strict";
-function accountPanel(b) {
+function accountPanel(b, report) {
   const transition =
     !b.op && industries[b.type] && !retired.has(b.type)
       ? '<div class="notice">Правила 0.28 сохранены. Можно перейти на отраслевую модель со специализированной командой и новыми расходами. ' +
@@ -8,6 +8,7 @@ function accountPanel(b) {
       : "";
   return (
     transition +
+    reservePanel(b, report) +
     `<div class="panel account-panel"><div class="eyebrow">РАСЧЁТНЫЙ СЧЁТ · ${esc(b.name)}</div><div class="money ${b.account < 0 ? "negative" : ""}">${money(b.account || 0)}</div><p class="muted">Личные средства: ${money(state.cash)}</p><div class="row"><input id="bizAmount" type="number" min="1" placeholder="Сумма, ₽">${btn("Пополнить", "bizfund", "primary")}${btn("Вывести", "bizwithdraw", "secondary")}</div><small class="muted">Закупки и расходы списываются со счёта компании. Отрицательный остаток — задолженность по расходам.</small><div class="row" style="margin-top:12px">${btn("Оценить и продать", "market-sell:" + b.id, "secondary")}</div></div>`
   );
 }

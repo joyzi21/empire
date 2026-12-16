@@ -843,7 +843,8 @@ function agencyTick(b) {
   const done = a.contracts.filter((c) => c.left <= 0);
   a.contracts = a.contracts.filter((c) => c.left > 0);
   const cancelled = done.filter((c) => c.cancelled).length;
-  a.completed += done.length - cancelled;
+  f.delivered = done.length - cancelled;
+  a.completed += f.delivered;
   a.failed += cancelled;
   a.turnover += f.revenue;
   for (const c of done)

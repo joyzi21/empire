@@ -347,13 +347,13 @@ function postIndustry(b) {
   businessChange(b, f.cashDelta, "Расчёт дня");
   b.last = f;
   b.total += f.profit;
-  b.results.unshift({ day: state.day, ...f });
-  b.results.length = Math.min(90, b.results.length);
   if (b.account < 0) {
     b.closed = true;
     f.blocked = true;
     f.incident = "Неплатёжеспособность. Пополни счёт и возобнови работу.";
   }
+  b.results.unshift({ day: state.day, ...f });
+  b.results.length = Math.min(90, b.results.length);
   return f.profit;
 }
 function industryDetail(b) {

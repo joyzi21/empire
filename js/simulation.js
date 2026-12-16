@@ -1003,6 +1003,7 @@ function advance(batch = false) {
     const rows = financeHistory(b);
     if (rows.at(-1)?.day !== state.day) {
       const r = b.results?.find((r) => r.day === state.day);
+      if (b.goal) settleGoal(b, r);
       rows.push(postReport(b, r));
       rollupHistory(rows);
     }

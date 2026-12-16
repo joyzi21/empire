@@ -31,6 +31,14 @@ function priorityEvents(list = state.businesses) {
     else if (distributable(b) < (b.last?.fixed || 0))
       add("Свободных средств меньше затрат на смену", d, 0);
     if (b.last?.incident && !b.closed) add(b.last.incident);
+    if (b.goal?.status === "active") {
+      const due = goalDeadline(b);
+      add(
+        "Срок цели «" + companyGoals[b.type][b.goal.kind].title + "»",
+        due,
+        due === d ? 0 : 1,
+      );
+    }
     if (b.type === "seller") {
       const empty = b.items.filter((x) => x.listed.length && !x.qty).length;
       if (empty) add("Карточек без запаса · " + empty);
@@ -137,6 +145,7 @@ function portfolio() {
       '">' +
       (b.last ? signed(b.last.profit) : "—") +
       "</strong></summary>" +
+      (b.goal?.status === "active" ? goalMeter(b) : "") +
       line("Деньги", money(b.account)) +
       line("Выручка за день", money(b.last?.revenue || 0)) +
       line("Активы", money(p.assets)) +
@@ -216,6 +225,9 @@ function openingGuide(c) {
         ? "Начни с одной машины и ремонта. Зарезервируй деньги на стоянку и зарплаты."
         : "Выбери проект по силам команде. Аванс нужно вернуть при срыве.");
   const fixed = m ? m.fixed + sumBy(m.roles, (x) => x[1]) : 0;
+  const quote = ["resale", "ads"].includes(c.id)
+    ? companyReserve(makeBusiness(c.id, state.nextId, openingReserve(c)))
+    : null;
   return (
     c.desc +
     " Вход " +
@@ -227,6 +239,9 @@ function openingGuide(c) {
       ? "Базовые расходы с командой " +
         money(fixed) +
         "/д. до запуска операций. "
+      : "") +
+    (quote
+      ? quote.purpose + ". К стартовому резерву стоит добавить " + money(quote.gap) + ". "
       : "") +
     hint +
     " При недостатке денег работа может остановиться. Расширяйся после устойчивой прибыли."

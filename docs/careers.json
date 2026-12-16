@@ -369,7 +369,7 @@
         "closed": [
           "fashion"
         ],
-        "saveChars": 25004
+        "saveChars": 25832
       },
       {
         "day": 500,
@@ -395,7 +395,7 @@
         "closed": [
           "fashion"
         ],
-        "saveChars": 49708
+        "saveChars": 55918
       },
       {
         "day": 1000,
@@ -421,7 +421,7 @@
         "closed": [
           "fashion"
         ],
-        "saveChars": 50441
+        "saveChars": 56651
       },
       {
         "day": 1500,
@@ -447,7 +447,7 @@
         "closed": [
           "fashion"
         ],
-        "saveChars": 51630
+        "saveChars": 57840
       }
     ]
   },
@@ -743,7 +743,7 @@
         "capacity": 151050,
         "orders": 1,
         "closed": [],
-        "saveChars": 622325
+        "saveChars": 623599
       },
       {
         "day": 1000,
@@ -763,7 +763,7 @@
         "capacity": 151050,
         "orders": 9,
         "closed": [],
-        "saveChars": 659204
+        "saveChars": 660478
       },
       {
         "day": 1500,
@@ -783,7 +783,7 @@
         "capacity": 151050,
         "orders": 26,
         "closed": [],
-        "saveChars": 695996
+        "saveChars": 697270
       }
     ]
   },
@@ -832,7 +832,7 @@
         "closed": [
           "fashion"
         ],
-        "saveChars": 22575
+        "saveChars": 24093
       },
       {
         "day": 500,
@@ -888,7 +888,7 @@
         "closed": [
           "fashion"
         ],
-        "saveChars": 181733
+        "saveChars": 187943
       },
       {
         "day": 1500,
@@ -917,7 +917,7 @@
         "closed": [
           "fashion"
         ],
-        "saveChars": 185021
+        "saveChars": 191231
       }
     ]
   },
@@ -1047,7 +1047,7 @@
         "capacity": 1050,
         "orders": 0,
         "closed": [],
-        "saveChars": 619797
+        "saveChars": 621071
       },
       {
         "day": 1500,
@@ -1077,7 +1077,7 @@
         "capacity": 1050,
         "orders": 5,
         "closed": [],
-        "saveChars": 596923
+        "saveChars": 598197
       },
       {
         "day": 2500,
@@ -1107,7 +1107,7 @@
         "capacity": 151050,
         "orders": 27,
         "closed": [],
-        "saveChars": 311442
+        "saveChars": 311501
       },
       {
         "day": 5000,
@@ -1137,7 +1137,7 @@
         "capacity": 151050,
         "orders": 89,
         "closed": [],
-        "saveChars": 419442
+        "saveChars": 419477
       }
     ]
   }

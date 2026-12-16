@@ -116,6 +116,7 @@ industries.it = {
       o.work = Math.round(o.work - used * 100);
       if (o.work <= 0) {
         f.revenue += 320000;
+        f.delivered = 1;
         f.volume++;
       } else if (d >= o.due) {
         o.work = 0;
@@ -355,6 +356,7 @@ industries.logistics = {
       }
       f.revenue += r.pay * (r.late ? 0.75 : 1);
       f.volume += r.count;
+      if (!r.late) f.onTime = (f.onTime || 0) + r.count;
       return false;
     });
     const total = o.fleet + o.leases,
@@ -924,6 +926,7 @@ industries.oil = {
     const contract = o.ppa ? Math.min(units, Math.floor(0.6 * cap)) : 0;
     f.revenue = contract * 3800 + (units - contract) * spot;
     f.volume = units;
+    f.contracted = contract;
     f.cost =
       units *
       (420 + (o.thermal * 1600) / Math.max(1, o.wind + o.thermal)) *

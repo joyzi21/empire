@@ -411,6 +411,7 @@ function commandGroup(b, match) {
   return [...groups].map(([g, v]) => card(g, buttons(v.join("")))).join("");
 }
 const brandNavPaths = {
+  goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   policy: "M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4",
   overview:
     '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -447,10 +448,10 @@ function brandNavButton(id, label, active) {
 }
 function workbench(b, tabs, content) {
   const f = forecast(b),
-    tab = ui(b).tab || tabs[0][0],
-    model = industries[b.type];
+    tab = ui(b).tab || tabs[0][0];
   const menu = [
     ...tabs,
+    goalTab(b),
     ["policy", "Поручения"],
     ["result", "Аналитика"],
     ["cash", "Счёт"],
@@ -461,7 +462,7 @@ function workbench(b, tabs, content) {
       : tab === "result"
         ? analyticsPanel(b)
         : tab === "cash"
-          ? accountPanel(b) +
+          ? accountPanel(b, f) +
             card(
               "Управление",
               line("Доступно для вывода", money(distributable(b))) +
@@ -470,7 +471,9 @@ function workbench(b, tabs, content) {
                 btn(b.closed ? "Возобновить" : "Пауза", "toggle", "secondary"),
             ) +
             projectPanel(b)
-          : content(tab);
+          : tab === "goals"
+            ? goalsPanel(b, menu, f)
+            : content(tab);
   return (
     '<div class="industry desk' +
     (b.type === "fashion" ? " brand-desk" : "") +
@@ -503,9 +506,9 @@ function workbench(b, tabs, content) {
       )
       .join("") +
     "</nav>" +
-    (tab === tabs[0][0] ? note(model.hint) : "") +
+    goalSummary(b, menu, tab, f) +
     body +
-    (tab === "result" || tab === "cash"
+    (tab === "result" || tab === "cash" || tab === "goals"
       ? ""
       : card(
           "Если завершить день сейчас",

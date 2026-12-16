@@ -828,6 +828,7 @@ industries.label = {
           a.pop * 6400 * a.power * viral * Math.min(staff(0), staff(1), 2),
         );
         o.catalog.push({ streams: units, artist: a.id });
+        f.releases = (f.releases || 0) + 1;
         a.release = 0;
         a.pop = clamp(
           a.pop + (viral < 1 ? -6 : viral > 1 ? 20 : 6),

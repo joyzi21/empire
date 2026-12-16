@@ -426,7 +426,7 @@ registerDesk(
 );
 function benchmark(b, tabs) {
   const key = ui(b).tab || tabs[0][0],
-    all = [...tabs, ["result", "Аналитика"], ["cash", "Счёт"]];
+    all = [...tabs, goalTab(b), ["result", "Аналитика"], ["cash", "Счёт"]];
   return (
     '<div class="desk">' +
     btn("← Компании", "go:business", "secondary") +
@@ -440,11 +440,14 @@ function benchmark(b, tabs) {
       )
       .join("") +
     "</nav>" +
-    (key === "cash"
-      ? accountPanel(b)
-      : key === "result"
-        ? analyticsPanel(b)
-        : tabs.find((t) => t[0] === key)[2]) +
+    goalSummary(b, all, key) +
+    (key === "goals"
+      ? goalsPanel(b, all)
+      : key === "cash"
+        ? accountPanel(b)
+        : key === "result"
+          ? analyticsPanel(b)
+          : tabs.find((t) => t[0] === key)[2]) +
     "</div>"
   );
 }
