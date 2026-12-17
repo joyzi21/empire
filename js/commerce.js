@@ -1,0 +1,306 @@
+"use strict";
+function deliveryCost(o, v, n) {
+  return Math.round(
+    n * v.ship * (o.delivery ? 0.77 : 1) * (o.services.logistics ? 0.65 : 1),
+  );
+}
+function vendorPrice(b, p) {
+  const o = b.op;
+  return o
+    ? Math.round(
+        supplyPrice(p, SUPPLIERS[o.source]) * economy().supply *
+          (1 - o.discount * 0.03) *
+          (1 + o.brand * 0.1),
+      )
+    : supplyPrice(p, SUPPLIERS[0]);
+}
+function sellerCapacity(b) {
+  return sumBy(depots(b), (x) => x.cap);
+}
+industries.seller = {
+  hint: "Закупи товар, включи канал и размести карточку. FBO ускоряет выдачу, FBS экономит на хранении. Не забывай про возвраты.",
+  fixed: 75,
+  roles: [
+    ["Контент", 75],
+    ["Сборщики", 100],
+  ],
+  initial: { discount: 0, brand: 0, warehouse: 0, content: 0, reviews: 40 },
+  options: [
+    ["source", "Закупки", ["Стандарт", "Опт · выше риск брака", "Премиум"]],
+    [
+      "delivery",
+      "Схема отгрузки",
+      ["FBS · свой склад", "FBO · склад площадки"],
+    ],
+  ],
+  actions(b, o, add) {
+    add(
+      "deal",
+      "Переговоры · скидка " + o.discount * 3 + "%",
+      1000,
+      o.discount < 3 && b.age >= o.discount * 5,
+      () => o.discount++,
+    );
+    add("photo", "Переснять карточки", 700, o.content < 4, () => o.content++);
+    add(
+      "brand",
+      "Собственная марка",
+      6500,
+      !o.brand && o.wins >= 3,
+      () => (o.brand = 1),
+    );
+  },
+};
+industries.pickup = {
+  hint: "Выбери район и сеть до ремонта. Выручка зависит от выкупленных посылок, тарифа и очередей. Каждая точка требует смену.",
+  fixed: 120,
+  roles: [["Операторы смен", 1450]],
+  initial: { points: 0, rating: 70 },
+  options: [
+    [
+      "zone",
+      "Плотность района",
+      ["Спальный · 65", "ЖК · 110", "Центр · 155"],
+      (o) => o.points > 0,
+    ],
+    ["network", "Договор", ["VENDO", "VELORA", "NEXMART"], (o) => o.points > 0],
+    ["hours", "График", ["10 часов", "14 часов", "24 часа"]],
+  ],
+  actions(b, o, add) {
+    add(
+      "open",
+      "Ремонт и запуск точки",
+      12000 * (1 + o.zone),
+      o.points < b.level,
+      () => o.points++,
+      "asset",
+    );
+  },
+};
+industries.detail = {
+  hint: "Планируй запись в боксы. Мойка быстрая, полировка и керамика требуют больше времени и расходников.",
+  fixed: 1400,
+  roles: [
+    ["Мастера", 2400],
+    ["Приёмщики", 900],
+  ],
+  initial: { bays: 1, kits: 0, bookings: 0, regulars: 0 },
+  options: [
+    ["job", "Услуга", ["Уход", "Полировка", "Керамика"]],
+    ["rate", "Прайс", ["Стандарт", "Скидка 20%", "Премиум +35%"]],
+  ],
+  actions(b, o, add) {
+    add(
+      "kits",
+      "Автохимия · 30 порций",
+      9000,
+      o.kits <= 270,
+      () => (o.kits += 30),
+      "stock",
+    );
+    add(
+      "slot",
+      "Открыть запись на смену",
+      400,
+      !o.bookings,
+      () => (o.bookings = 1),
+    );
+    add(
+      "recall",
+      "Пригласить постоянных клиентов",
+      600,
+      !o.reminder && o.regulars >= 5,
+      () => {
+        o.reminder = true;
+        o.bookings = 1;
+      },
+    );
+    add(
+      "bay",
+      "Оборудовать бокс",
+      110000,
+      o.bays < 2 * b.level,
+      () => o.bays++,
+      "asset",
+    );
+  },
+  assets: (o) => o.kits * 300,
+  day({ o, f, demand, staff }) {
+    const p = [1900, 5200, 12500][o.job],
+      factor = [1, 0.8, 1.35][o.rate],
+      kits = [1, 3, 6][o.job];
+    if (o.manager && !o.bookings) {
+      o.bookings = 1;
+      f.fixed += 400;
+    }
+    const leads = o.bookings
+      ? Math.round(
+          ([10, 4, 2][o.job] * demand +
+            o.regulars * (o.reminder ? 0.08 : 0.015)) *
+            marketWillingness(p * factor, p),
+        )
+      : 0;
+    const jobs = Math.min(
+      leads,
+      Math.floor(o.kits / kits),
+      Math.floor(Math.min(staff(0), staff(1) * 2, o.bays) * [8, 3, 2][o.job]),
+    );
+    o.bookings = 0;
+    o.reminder = false;
+    const satisfaction = clamp(
+      Math.round(
+        100 -
+          (25 * (leads - jobs)) / Math.max(1, leads) -
+          o.wear * 0.25 -
+          (o.rate === 2 ? 8 : 0),
+      ),
+      0,
+      100,
+    );
+    if (jobs)
+      o.rating = Math.round(0.65 * (o.rating ?? 85) + 0.35 * satisfaction);
+    o.kits -= jobs * kits;
+    o.regulars = clamp(
+      o.regulars +
+        Math.round((jobs * (o.rating ?? 85)) / 100) -
+        (leads > jobs ? 2 : 1),
+      0,
+      120,
+    );
+    f.inventory = jobs * kits * 300;
+    f.volume = jobs;
+    f.revenue = jobs * p * factor;
+    f.cost = jobs * 220;
+    f.metrics = {
+      Заявки: leads,
+      Длительность: [60, 160, 240][o.job] + " мин",
+      "Загрузка боксов": pct(jobs / (o.bays * [8, 3, 2][o.job])),
+      Удовлетворённость: o.rating == null ? "—" : pct(o.rating / 100),
+      Обслужено: jobs,
+      Боксы: o.bays,
+      "Остаток химии": o.kits,
+      "Постоянные клиенты": o.regulars,
+    };
+  },
+};
+const equipmentTypes = [
+  ["Свет и звук", 48000, 3800],
+  ["Строительная техника", 160000, 9300],
+  ["Промышленные станки", 420000, 19300],
+];
+industries.eventrent = {
+  hint: "Выбери специализацию до закупки. Договор оплачивается при выдаче. Забронируй доставку и учитывай возврат и ремонт.",
+  fixed: 360,
+  roles: [["Техники", 700]],
+  initial: { leased: 0, dispatch: 0 },
+  options: [
+    [
+      "kind",
+      "Специализация",
+      equipmentTypes.map((x) => x[0]),
+      (o, b) => b.rental.qty > 0,
+    ],
+    ["term", "Договор", ["Сутки", "4 дня", "10 дней"]],
+    ["price", "Тариф", ["Базовый", "−20%", "+30%"]],
+    ["insured", "Страхование", ["Свой риск", "Полис"]],
+  ],
+  lock: (o, b) =>
+    b.rental.contracts.length || o.leased ? "Закрой аренду и верни лизинг" : "",
+  actions(b, o, add) {
+    const r = b.rental,
+      unit = equipmentTypes[o.kind][1],
+      busy = sumBy(r.contracts, (x) => x.qty);
+    const free = r.qty - busy;
+    const share = Math.floor(b.stockValue / Math.max(1, r.qty - o.leased));
+    add(
+      "buy",
+      "Купить",
+      unit,
+      r.qty < Math.min(40, 8 * b.level),
+      () => {
+        r.qty++;
+        b.stockValue += unit;
+      },
+      "stock",
+    );
+    add(
+      "lease",
+      "Взять в лизинг · " + money(unit * 0.024) + "/д.",
+      unit * 0.05,
+      r.qty < Math.min(40, 8 * b.level),
+      () => {
+        r.qty++;
+        o.leased++;
+      },
+    );
+    add("return", "Вернуть лизинг", 0, o.leased && free, () => {
+      r.qty--;
+      o.leased--;
+    });
+    add(
+      "used",
+      "Продать б/у · " + money(share * 0.65),
+      0,
+      r.qty > o.leased && free,
+      () => {
+        r.qty--;
+        b.stockValue -= share;
+        businessChange(b, Math.round(share * 0.65), "Продажа оборудования");
+        o.spent += share - Math.round(share * 0.65);
+      },
+    );
+    add(
+      "dispatch",
+      "Принимать заказы сегодня",
+      0,
+      !o.dispatch,
+      () => (o.dispatch = 1),
+    );
+  },
+  day({ b, o, f, l, d, staff, demand, roll }) {
+    const r = b.rental,
+      [, unit, rate] = equipmentTypes[o.kind];
+    const returned = r.contracts.filter((c) => c.until <= d);
+    r.contracts = r.contracts.filter((c) => c.until > d);
+    const busy = sumBy(r.contracts, (x) => x.qty),
+      days = [1, 4, 10][o.term],
+      price = rate * [1, 0.8, 1.3][o.price];
+    const clients = Math.round(
+      ((o.dispatch || o.manager ? 3 : 0) *
+        demand *
+        (o.kind === 0 && weekday(d) >= 5 ? 1.5 : 1) *
+        marketWillingness(price, rate)) /
+        Math.sqrt(days),
+    );
+    const n = Math.min(r.qty - busy, clients, Math.floor(staff(0) * 3));
+    if (n)
+      r.contracts.push({ qty: n, until: d + days, protected: !!o.insured });
+    o.dispatch = 0;
+    const damage = sumBy(returned, (x) =>
+      !x.protected && roll(9) < 0.09 ? Math.round(unit * 0.25) * x.qty : 0,
+    );
+    if (damage) f.incident = "Повреждение при возврате";
+    f.revenue = n * days * price * (days === 10 ? 0.72 : 1);
+    f.volume = n;
+    f.cost =
+      damage +
+      (n + sumBy(returned, (x) => x.qty)) * rate * 0.18 +
+      n * days * rate * 0.07 * o.insured;
+    f.fixed += o.leased * unit * 0.024 + r.qty * unit * 0.002;
+    f.inventory = Math.min(
+      b.stockValue,
+      Math.ceil(((r.qty - o.leased) * unit) / 240),
+    );
+    b.stockValue -= f.inventory;
+    f.metrics = {
+      "Парк / лизинг": r.qty + " / " + o.leased,
+      Загрузка: pct((busy + n) / (r.qty || 1)),
+      Выдачи: n,
+      "Ставка за сутки": money(price),
+      Ремонт: money(damage),
+      "Возврат по дням":
+        r.contracts.map((c) => c.until + " · " + c.qty + " шт.").join(", ") ||
+        "—",
+    };
+  },
+};
