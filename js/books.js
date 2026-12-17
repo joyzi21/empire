@@ -507,6 +507,7 @@ function workbench(b, tabs, content) {
       .join("") +
     "</nav>" +
     goalSummary(b, menu, tab, f) +
+    shiftReview(b, menu, tab) +
     body +
     (tab === "result" || tab === "cash" || tab === "goals"
       ? ""

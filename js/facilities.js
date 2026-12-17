@@ -441,6 +441,7 @@ function benchmark(b, tabs) {
       .join("") +
     "</nav>" +
     goalSummary(b, all, key) +
+    shiftReview(b, all, key) +
     (key === "goals"
       ? goalsPanel(b, all)
       : key === "cash"

@@ -175,6 +175,9 @@ function playGoal(type, kind, seed) {
     if (before !== JSON.stringify(b.goal)) throw Error("preview changed goal");
     advance(true);
     checkGoal(b, state.day);
+    const shift = shiftBreakdown(b, b.results[0]);
+    if (!shift?.lines || !shift.transfers)
+      throw Error(type + " shift missing " + (state.day - 1));
   }
   const saved = decodeSave(encodeSave(state)).businesses[0];
   if (JSON.stringify(saved.goal) !== JSON.stringify(b.goal))

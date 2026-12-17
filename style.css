@@ -1543,3 +1543,28 @@ dialog .row {
 @media (max-width:680px) {
   .goal-options { grid-template-columns:minmax(0,1fr); }
 }
+
+.desk .shift-review {
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.shift-review summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 14px;
+  cursor: pointer;
+  min-height: 48px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.shift-review summary::-webkit-details-marker { display: none; }
+.shift-review summary strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+.shift-body { padding: 0 14px 14px; }
+.shift-body .eyebrow { margin: 14px 0 6px; color: var(--gold); }
+.shift-body .value { white-space: normal; }
+.shift-body > button { width: 100%; margin-top: 12px; min-height: 44px; }
